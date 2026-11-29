@@ -1107,38 +1107,46 @@ class SboardIME : InputMethodService(),
             }
         }
 
-        // For clipboard/edit ops, use dual-dispatch: performContextMenuAction for
-        // native EditText fields, PLUS sendKeyEvent for Chrome/WebView/apps that
-        // only respond to KeyEvent with META_CTRL_ON. Both are safe to call.
+        // For clipboard/edit ops, try performContextMenuAction first (native
+        // EditText fields) and fall back to a Ctrl KeyEvent ONLY when the
+        // field did not handle it (Chrome/WebView). Firing both unconditionally
+        // pastes/undos twice in apps that respond to both paths.
         when (lower) {
             "a" -> {
-                ic.performContextMenuAction(android.R.id.selectAll)
-                sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_A)
+                if (!ic.performContextMenuAction(android.R.id.selectAll)) {
+                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_A)
+                }
             }
             "c" -> {
-                ic.performContextMenuAction(android.R.id.copy)
-                sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_C)
+                if (!ic.performContextMenuAction(android.R.id.copy)) {
+                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_C)
+                }
             }
             "v" -> {
-                ic.performContextMenuAction(android.R.id.paste)
-                sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_V)
+                if (!ic.performContextMenuAction(android.R.id.paste)) {
+                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_V)
+                }
             }
             "x" -> {
-                ic.performContextMenuAction(android.R.id.cut)
-                sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_X)
+                if (!ic.performContextMenuAction(android.R.id.cut)) {
+                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_X)
+                }
             }
             "z" -> {
                 if (modifierState.isShiftActive) {
-                    ic.performContextMenuAction(android.R.id.redo)
-                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Z)
+                    if (!ic.performContextMenuAction(android.R.id.redo)) {
+                        sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Z)
+                    }
                 } else {
-                    ic.performContextMenuAction(android.R.id.undo)
-                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Z)
+                    if (!ic.performContextMenuAction(android.R.id.undo)) {
+                        sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Z)
+                    }
                 }
             }
             "y" -> {
-                ic.performContextMenuAction(android.R.id.redo)
-                sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Y)
+                if (!ic.performContextMenuAction(android.R.id.redo)) {
+                    sendCtrlKeyEvent(ic, KeyEvent.KEYCODE_Y)
+                }
             }
             else -> {
                 val keyCode = KeyEvent.keyCodeFromString("KEYCODE_${letter.uppercase()}")

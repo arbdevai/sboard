@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sahalos.sboard.core.KeyLayoutProvider
 import com.sahalos.sboard.core.NativeCoreBridge
-import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
 import com.sahalos.sboard.model.ModifierState
@@ -380,22 +379,13 @@ private fun resolveSpatialAndBigramKey(
         return tappedKey
     }
 
-    // 1. Dictionary prefix check when composing a word
-    if (composingWord.isNotEmpty()) {
-        val prefixTapped = composingWord + tappedKey.primaryLabel
-        val prefixNeighbor = composingWord + neighborKey.primaryLabel
-        val validTapped = PassiveSuggestionEngine.hasPrefixMatch(prefixTapped)
-        val validNeighbor = PassiveSuggestionEngine.hasPrefixMatch(prefixNeighbor)
-
-        if (!validTapped && validNeighbor) {
-            return neighborKey
-        }
-        if (validTapped && !validNeighbor) {
-            return tappedKey
-        }
-    }
-
-    // 2. Native Rust Spatial Gaussian + Bigram Probability resolution
+    // No dictionary-prefix swap here: the old step 1 silently replaced the
+    // tapped key with its neighbour whenever only the neighbour formed a
+    // known word prefix, even on a clearly centred touch in the 16% border
+    // zone. Words outside the 3000-word seed + learned dictionary (names,
+    // slang, English terms) were swapped most often. Resolution is now
+    // purely spatial (Rust Gaussian + bigram below).
+    // 1. Native Rust Spatial Gaussian + Bigram Probability resolution
     val prevChar = composingWord.lastOrNull() ?: ' '
     val unitWidth = 100f
     val unitHeight = 100f

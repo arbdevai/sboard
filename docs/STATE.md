@@ -1,7 +1,7 @@
 # Sboard Project State & Evolution Log
 
-## Current Status (v1.0.31 - Autocorrect Elimination & Robust Email Autocomplete Edition)
-- **Active Version:** `1.0.31` (`versionCode = 10031`)
+## Current Status (v1.0.33 - Double-Paste Fix & No Silent Key Swap Edition)
+- **Active Version:** `1.0.33` (`versionCode = 10033`)
 - **Git Branch:** `main`
 - **NDK Architectures:** `arm64-v8a`, `x86_64`
 - **Target Android SDK:** 36 (Min SDK: 30)
@@ -10,7 +10,17 @@
 
 ## Logika & Modul yang Telah Beroperasi Penuh
 
-1. **Penghapusan Total Mesin Autocorrect Berat (Lag-Free Spacebar Typing):**
+1. **Perbaikan Paste Ganda Ctrl+V & Undo Ganda (v1.0.33):**
+   - File: `SboardIME.kt` (`handleCtrlShortcut`).
+   - Penyebab: shortcut Ctrl+A/C/V/X/Z/Y mengeksekusi `performContextMenuAction` DAN `sendCtrlKeyEvent` tanpa syarat; field EditText native merespons keduanya, jadi paste masuk 2x dan undo jalan 2 langkah.
+   - Fix: `performContextMenuAction` dulu, `sendCtrlKeyEvent` hanya sebagai fallback kalau return value-nya false (field Chrome/WebView yang tidak merespons context-menu action). Terminal tidak berubah (Ctrl+V tetap satu karakter `\u0016`).
+
+2. **Penghapusan Silent Key Swap dari Cek Prefix Kamus (v1.0.33):**
+   - File: `SboardKeyboardView.kt` (`resolveSpatialAndBigramKey`).
+   - Penyebab typo: sentuhan di zona tepi tombol (16% kiri/kanan) langsung diganti huruf tetangga kalau hanya tetangga yang membentuk prefix kata dikenal — tanpa cek jarak. Kata di luar kamus seed 3000 kata + kata terpelajar (nama, slang, istilah Inggris) paling sering kena.
+   - Fix: langkah prefix kamus dihapus; resolusi huruf sepenuhnya dari Rust Gaussian + bigram (`lib.rs`, sigma 26), bigram hanya pemutus seri di garis batas. Autocorrect saat Spasi sudah tidak ada sejak v1.0.31, jadi bukan penyebab typo.
+
+3. **Penghapusan Total Mesin Autocorrect Berat (Lag-Free Spacebar Typing):**
    - File: `SboardIME.kt`, `PassiveSuggestionEngine.kt`, `SboardPreferences.kt`, `SettingsScreen.kt`.
    - Menghapus eksekusi sinkron Trie DFS fuzzy Levenshtein distance pada saat tombol Spasi ditekan.
    - Pengetikan spasi murni seketika tanpa lag atau pergantian kata paksa.
