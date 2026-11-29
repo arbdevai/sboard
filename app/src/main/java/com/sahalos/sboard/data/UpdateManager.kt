@@ -223,6 +223,19 @@ class UpdateManager(private val context: Context) {
             if (!apkFile.exists()) {
                 return Result.failure(IllegalStateException("File APK tidak ditemukan."))
             }
+            // Never hand the installer an APK for another package: a wrong
+            // file would either fail confusingly or, on a fresh install,
+            // install something that is not Sboard. CRC only proves the
+            // download is intact, not that it is ours.
+            val archiveInfo = try {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            } catch (e: Exception) {
+                null
+            }
+            if (archiveInfo?.packageName != context.packageName) {
+                return Result.failure(IllegalStateException("Berkas APK bukan Sboard (package name tidak cocok). Unduhan dibatalkan."))
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (!context.packageManager.canRequestPackageInstalls()) {
                     val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {

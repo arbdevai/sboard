@@ -96,7 +96,14 @@ fun SboardKeyboardView(
     val isNumpadActive = isNumberPad && !isNumericOverriddenToAlpha
     val isPhonepadActive = isPhonePad && !isNumericOverriddenToAlpha
 
-    val rows = when {
+    // Layout rows are rebuilt only when something that changes them changes
+    // (mode, modifiers, number row); without remember() every keystroke
+    // recomposition rebuilt every row list and KeyModel copy.
+    val rows = remember(
+        isNumpadActive, isPhonepadActive, modifierState, enableNumberRow,
+        isDecimalNumber, isSignedNumber, isNumericOverriddenToAlpha, isNumberPad, isPhonePad
+    ) {
+        when {
         isNumpadActive -> KeyLayoutProvider.getNumberPadRows(isDecimal = isDecimalNumber, isSigned = isSignedNumber)
         isPhonepadActive -> KeyLayoutProvider.getPhonePadRows()
         modifierState.isSymPage2Active -> KeyLayoutProvider.getSymbolsPage2Rows()
@@ -117,10 +124,11 @@ fun SboardKeyboardView(
                 qwerty
             }
             if (enableNumberRow) {
-                listOf(KeyLayoutProvider.getNumberRow(isShifted = modifierState.isShiftActive)) + adjustedQwerty
+                listOf(KeyLayoutProvider.getNumberRow()) + adjustedQwerty
             } else {
                 adjustedQwerty
             }
+        }
         }
     }
 

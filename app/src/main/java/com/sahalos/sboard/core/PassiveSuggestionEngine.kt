@@ -83,7 +83,11 @@ object PassiveSuggestionEngine {
         shortcutsMap.remove(shortcut.trim().lowercase())
     }
 
-    fun learnWord(word: String, boost: Int = 3) {
+    // A word typed once is learned with frequency 1 only: it must be typed
+    // a second time before it can be suggested (getSuggestions requires
+    // minFrequency = 2). Otherwise every one-off typo immediately becomes
+    // a suggestion and pollutes the suggestion bar.
+    fun learnWord(word: String, boost: Int = 1) {
         val clean = word.trim().lowercase()
         if (clean.length < 2 || clean.any { !it.isLetter() }) return
 
@@ -126,8 +130,10 @@ object PassiveSuggestionEngine {
             }
         }
 
-        // 2. O(L) instant prefix match from Trie (minFrequency = 1 so newly typed words appear immediately)
-        val prefixRecords = trie.searchPrefix(queryLower, maxCount = maxCount + 2, minFrequency = 1)
+        // 2. O(L) instant prefix match from Trie (minFrequency = 2 so a word
+        // typed only once — usually a typo — never fills a suggestion slot;
+        // the 3000-word seed ships with frequency 5 and is unaffected)
+        val prefixRecords = trie.searchPrefix(queryLower, maxCount = maxCount + 2, minFrequency = 2)
         val now = System.currentTimeMillis()
 
         // Score prefix candidates by frequency + recency bonus (words used in last 48 hours get boosted)
@@ -149,7 +155,7 @@ object PassiveSuggestionEngine {
         // 3. Branch-pruned Trie fuzzy search if prefix candidates are fewer than maxCount
         if (results.size < maxCount && queryLower.length >= 2) {
             val needed = maxCount - results.size
-            val fuzzyRecords = trie.searchFuzzy(queryLower, maxCount = needed * 3, minFrequency = 1)
+            val fuzzyRecords = trie.searchFuzzy(queryLower, maxCount = needed * 3, minFrequency = 2)
 
             val scoredFuzzy = fuzzyRecords
                 .filter { it.word !in results.map { r -> r.lowercase() } && it.word != queryLower }

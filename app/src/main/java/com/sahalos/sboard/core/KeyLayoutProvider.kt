@@ -6,17 +6,20 @@ import com.sahalos.sboard.model.KeyType
 object KeyLayoutProvider {
 
     fun getQwertyRows(isShifted: Boolean = false, hasDedicatedNumberRow: Boolean = false): List<List<KeyModel>> {
+        // When a dedicated number row is shown, the qwertyuiop row carries
+        // the special characters as long-press secondaries (! @ # $ % ^ & * ( ));
+        // without the number row it carries the digits 1-0 instead.
         val row1 = listOf(
-            KeyModel('q'.code, if (isShifted) "Q" else "q", if (hasDedicatedNumberRow) null else "1", 1.0f),
-            KeyModel('w'.code, if (isShifted) "W" else "w", if (hasDedicatedNumberRow) null else "2", 1.0f),
-            KeyModel('e'.code, if (isShifted) "E" else "e", if (hasDedicatedNumberRow) null else "3", 1.0f),
-            KeyModel('r'.code, if (isShifted) "R" else "r", if (hasDedicatedNumberRow) null else "4", 1.0f),
-            KeyModel('t'.code, if (isShifted) "T" else "t", if (hasDedicatedNumberRow) null else "5", 1.0f),
-            KeyModel('y'.code, if (isShifted) "Y" else "y", if (hasDedicatedNumberRow) null else "6", 1.0f),
-            KeyModel('u'.code, if (isShifted) "U" else "u", if (hasDedicatedNumberRow) null else "7", 1.0f),
-            KeyModel('i'.code, if (isShifted) "I" else "i", if (hasDedicatedNumberRow) null else "8", 1.0f),
-            KeyModel('o'.code, if (isShifted) "O" else "o", if (hasDedicatedNumberRow) null else "9", 1.0f),
-            KeyModel('p'.code, if (isShifted) "P" else "p", if (hasDedicatedNumberRow) null else "0", 1.0f)
+            KeyModel('q'.code, if (isShifted) "Q" else "q", if (hasDedicatedNumberRow) "!" else "1", 1.0f),
+            KeyModel('w'.code, if (isShifted) "W" else "w", if (hasDedicatedNumberRow) "@" else "2", 1.0f),
+            KeyModel('e'.code, if (isShifted) "E" else "e", if (hasDedicatedNumberRow) "#" else "3", 1.0f),
+            KeyModel('r'.code, if (isShifted) "R" else "r", if (hasDedicatedNumberRow) "$" else "4", 1.0f),
+            KeyModel('t'.code, if (isShifted) "T" else "t", if (hasDedicatedNumberRow) "%" else "5", 1.0f),
+            KeyModel('y'.code, if (isShifted) "Y" else "y", if (hasDedicatedNumberRow) "^" else "6", 1.0f),
+            KeyModel('u'.code, if (isShifted) "U" else "u", if (hasDedicatedNumberRow) "&" else "7", 1.0f),
+            KeyModel('i'.code, if (isShifted) "I" else "i", if (hasDedicatedNumberRow) "*" else "8", 1.0f),
+            KeyModel('o'.code, if (isShifted) "O" else "o", if (hasDedicatedNumberRow) "(" else "9", 1.0f),
+            KeyModel('p'.code, if (isShifted) "P" else "p", if (hasDedicatedNumberRow) ")" else "0", 1.0f)
         )
 
         val row2 = listOf(
@@ -78,6 +81,7 @@ object KeyLayoutProvider {
             KeyModel('%'.code, "%", "¥", 1.0f),
             KeyModel('&'.code, "&", null, 1.0f),
             KeyModel('-'.code, "-", null, 1.0f),
+            KeyModel('='.code, "=", null, 1.0f),
             KeyModel('+'.code, "+", "±", 1.0f),
             KeyModel('('.code, "(", "[", 1.0f),
             KeyModel(')'.code, ")", "]", 1.0f),
@@ -188,25 +192,12 @@ object KeyLayoutProvider {
         }
     }
 
-    fun getNumberRow(isShifted: Boolean = false): List<KeyModel> {
-        val pairs = listOf(
-            Pair('1', '!'),
-            Pair('2', '@'),
-            Pair('3', '#'),
-            Pair('4', '$'),
-            Pair('5', '%'),
-            Pair('6', '^'),
-            Pair('7', '&'),
-            Pair('8', '*'),
-            Pair('9', '('),
-            Pair('0', ')')
-        )
-        return pairs.map { (num, sym) ->
-            if (isShifted) {
-                KeyModel(sym.code, sym.toString(), num.toString(), 1.0f)
-            } else {
-                KeyModel(num.code, num.toString(), sym.toString(), 1.0f)
-            }
+    // Dedicated number row: digits only. The special characters that used
+    // to live here as long-press secondaries moved to the qwertyuiop row
+    // (see getQwertyRows), so this row no longer needs a shifted variant.
+    fun getNumberRow(): List<KeyModel> {
+        return listOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '0').map { num ->
+            KeyModel(num.code, num.toString(), null, 1.0f)
         }
     }
 

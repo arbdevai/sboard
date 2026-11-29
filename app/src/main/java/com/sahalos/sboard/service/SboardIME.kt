@@ -152,6 +152,17 @@ class SboardIME : InputMethodService(),
     private var selectionStartPos by mutableIntStateOf(0)
     private var selectionEndPos by mutableIntStateOf(0)
 
+    // Selection updates the IME's own edits will cause. onUpdateSelection
+    // treats a reported selection matching one of these as its own echo and
+    // keeps the composing word instead of wiping it. A genuine cursor move
+    // never matches an expected selection, so it still resets the word.
+    private val pendingSelfSelections = ArrayDeque<Pair<Int, Int>>()
+
+    private fun noteSelfEdit(expectedCursor: Int) {
+        if (pendingSelfSelections.size > 8) pendingSelfSelections.removeFirst()
+        pendingSelfSelections.addLast(expectedCursor to expectedCursor)
+    }
+
     private fun deselectText() {
         triggerHaptic()
         val ic = currentInputConnection ?: return
@@ -669,14 +680,34 @@ class SboardIME : InputMethodService(),
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        selectionStartPos = minOf(newSelStart, newSelEnd)
-        selectionEndPos = maxOf(newSelStart, newSelEnd)
-        hasActiveSelection = (newSelStart != newSelEnd)
+        val newStart = minOf(newSelStart, newSelEnd)
+        val newEnd = maxOf(newSelStart, newSelEnd)
 
-        // Reset composing word if cursor was moved manually
-        if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
-            currentComposingWord = ""
+        // Selection updates the IME's own edits caused arrive here as an echo
+        // after the edit. They must NOT wipe the composing word: the word is
+        // still being typed and the suggestions were just computed from it.
+        // A genuine cursor move never matches an expected selection, so it
+        // still resets the composing word. A duplicate report (selection
+        // unchanged since the last report) is ignored as well.
+        val isSelfEcho = (newStart == selectionStartPos && newEnd == selectionEndPos) ||
+            pendingSelfSelections.any { it.first == newStart && it.second == newEnd }
+        if (isSelfEcho) {
+            // Drop this and any older expectations: a coalesced callback may
+            // have skipped intermediate values.
+            while (pendingSelfSelections.isNotEmpty()) {
+                val head = pendingSelfSelections.removeFirst()
+                if (head.first == newStart && head.second == newEnd) break
+            }
+        } else {
+            pendingSelfSelections.clear()
+            if (newSelStart != oldSelStart || newSelEnd != oldSelEnd) {
+                currentComposingWord = ""
+            }
         }
+
+        selectionStartPos = newStart
+        selectionEndPos = newEnd
+        hasActiveSelection = (newSelStart != newSelEnd)
     }
 
     override fun onDestroy() {
@@ -883,6 +914,10 @@ class SboardIME : InputMethodService(),
                 }
 
                 ic.commitText(charToCommit, 1)
+                // The selection update this commit triggers echoes back
+                // through onUpdateSelection; record where the cursor will
+                // land so that echo does not wipe the composing word.
+                noteSelfEdit(selectionStartPos + charToCommit.length)
 
                 // Update composing word for passive suggestions (NEVER in terminal, password, email, or URI)
                 if (enablePassiveSuggestions && !isTerminalField && !isPasswordField && !isEmailField && !isUriField && charToCommit.length == 1 && charToCommit[0].isLetter()) {
@@ -1221,6 +1256,12 @@ class SboardIME : InputMethodService(),
         }
 
         val deleted = ic.deleteSurroundingText(1, 0)
+        if (deleted && !hasActiveSelection && selectionStartPos > 0) {
+            // The selection update this delete triggers echoes back through
+            // onUpdateSelection; record where the cursor will land so that
+            // echo does not wipe the composing word.
+            noteSelfEdit(selectionStartPos - 1)
+        }
         if (!deleted) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         }

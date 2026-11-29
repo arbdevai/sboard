@@ -8,6 +8,7 @@ import com.sahalos.sboard.model.ClipItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +24,8 @@ class SboardClipboardManager(private val context: Context) {
     companion object {
         private const val TAG = "SboardClipboardManager"
         private const val STORAGE_FILE_NAME = "sboard_clipboard_history.json"
-        private const val MAX_UNPINNED_CLIPS = 40
+        // No cap on unpinned clips: the user explicitly wants clipboard
+        // history without limits (pinned clips were already unlimited).
     }
 
     private val systemClipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -77,6 +79,7 @@ class SboardClipboardManager(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to unregister clipboard listener: ${e.message}")
         }
+        ioScope.cancel()
     }
 
     private fun loadFromDisk() {
@@ -87,7 +90,7 @@ class SboardClipboardManager(private val context: Context) {
                     val loadedClips = json.decodeFromString<List<ClipItem>>(content)
                     // Pinned clips always at the top, followed by unpinned
                     val pinned = loadedClips.filter { it.isPinned }
-                    val unpinned = loadedClips.filter { !it.isPinned }.take(MAX_UNPINNED_CLIPS)
+                    val unpinned = loadedClips.filter { !it.isPinned }
                     _clips.value = pinned + unpinned
                     Log.i(TAG, "Loaded ${loadedClips.size} clips from disk (pinned: ${pinned.size})")
                     return
@@ -133,6 +136,11 @@ class SboardClipboardManager(private val context: Context) {
             // Respect the "Riwayat Papan Klip" toggle: disabled = stop auto-capturing new clips
             if (!historyEnabled) return
 
+            // Sensitive clips (passwords etc.) are never recorded: not in
+            // memory, not on disk. The system clipboard still holds the text
+            // so the user can paste it; Sboard just does not keep a copy.
+            if (isSensitive) return
+
             addClip(text, isPinned = false, isSensitive = isSensitive)
         }
     }
@@ -167,13 +175,7 @@ class SboardClipboardManager(private val context: Context) {
         val unpinned = (if (!isPinned) listOf(newClip) + current.filter { !it.isPinned } else current.filter { !it.isPinned })
             .distinctBy { it.id }
 
-        val trimmedUnpinned = if (unpinned.size > MAX_UNPINNED_CLIPS) {
-            unpinned.take(MAX_UNPINNED_CLIPS)
-        } else {
-            unpinned
-        }
-
-        val updated = pinned + trimmedUnpinned
+        val updated = pinned + unpinned
         _clips.value = updated
         persistToDisk(updated)
     }
