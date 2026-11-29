@@ -7,6 +7,9 @@ tersimpan di HP pengguna.
 **Unduh versi terbaru:** [Releases](https://github.com/arbdevai/sboard/releases/latest)
 — berkas rilis bernama `Sboard-vX.Y.Z.apk`.
 
+**Halaman web:** https://arbdevai.github.io/sboard/ (sumber di `docs/index.html`,
+tombol unduhnya mengambil rilis terbaru dari GitHub API secara async).
+
 ## Fitur
 
 - **Saran kata adaptif** — kamus seed Bahasa Indonesia + kata yang dipelajari
