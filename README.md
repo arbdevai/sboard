@@ -24,8 +24,7 @@ tersimpan di HP pengguna.
   diekspor ke satu berkas JSON. Impor bersifat gabung (merge), bukan nimpa.
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
-- **Tema** — OLED Black, satu identitas visual Sboard: latar hitam pekat
-  hemat baterai dengan aksen biru. Keyboard selalu tampil sama.
+- **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
