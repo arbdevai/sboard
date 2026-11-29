@@ -32,20 +32,11 @@ data class SboardTheme(
             isDark = true
         )
 
-        val MaterialLight = SboardTheme(
-            id = "material_light",
-            name = "Material Light",
-            backgroundColor = 0xFFF1F3F4,
-            surfaceColor = 0xFFE8EAED,
-            keyBackgroundColor = 0xFFFFFFFF,
-            keyActionColor = 0xFF1A73E8,
-            keyTextColor = 0xFF202124,
-            keySecondaryTextColor = 0xFF5F6368,
-            accentColor = 0xFF1A73E8,
-            keyCornerRadiusDp = 8,
-            isDark = false
-        )
-
-        val AvailableThemes = listOf(OledBlack, MaterialLight)
+        // v1.0.36: Sboard hanya punya SATU identitas visual — OLED Black.
+        // Tema terang dihapus: keyboard harus selalu tampil sama (gelap,
+        // dengan baris CTRL/SHIFT/FN khas Sboard), tidak boleh berubah
+        // jadi keyboard terang generik. Preferensi lama "material_light"
+        // otomatis jatuh ke OledBlack lewat fallback yang sudah ada di IME.
+        val AvailableThemes = listOf(OledBlack)
     }
 }
