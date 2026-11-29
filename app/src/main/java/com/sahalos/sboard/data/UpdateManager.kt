@@ -2,6 +2,7 @@ package com.sahalos.sboard.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -14,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 data class ReleaseInfo(
     val tagName: String,
@@ -236,6 +238,15 @@ class UpdateManager(private val context: Context) {
             if (archiveInfo?.packageName != context.packageName) {
                 return Result.failure(IllegalStateException("Berkas APK bukan Sboard (package name tidak cocok). Unduhan dibatalkan."))
             }
+            // v1.0.35: verifikasi tanda tangan. Nama paket saja tidak cukup:
+            // APK dengan package yang sama tapi signer berbeda tidak bisa
+            // meng-update instalasi ini (installer Android akan menolak),
+            // tapi pada fresh install ia bisa memasang aplikasi tiruan.
+            // Jadi bandingkan sidik jari SHA-256 sertifikat penandatangan
+            // APK unduhan dengan yang terpasang sekarang.
+            if (!isSignedBySameKey(apkFile)) {
+                return Result.failure(IllegalStateException("Berkas APK tidak ditandatangani dengan kunci yang sama dengan Sboard yang terpasang. Unduhan dibatalkan."))
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (!context.packageManager.canRequestPackageInstalls()) {
                     val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -259,6 +270,35 @@ class UpdateManager(private val context: Context) {
             Result.failure(e)
         }
     }
+
+    /**
+     * True kalau APK di [apkFile] ditandatangani dengan kunci yang sama dengan
+     * aplikasi yang sedang berjalan. False kalau sertifikat tidak bisa dibaca
+     * dari salah satu sisi — gagal tertutup, instalasi dibatalkan.
+     */
+    private fun isSignedBySameKey(apkFile: File): Boolean {
+        return try {
+            @Suppress("DEPRECATION")
+            val installedSigners = context.packageManager
+                .getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+                ?.map { sha256(it.toByteArray()) }
+                ?.toSet().orEmpty()
+            @Suppress("DEPRECATION")
+            val archiveSigners = context.packageManager
+                .getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+                ?.signingInfo?.apkContentsSigners
+                ?.map { sha256(it.toByteArray()) }
+                ?.toSet().orEmpty()
+            installedSigners.isNotEmpty() && installedSigners == archiveSigners
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
 
     private fun isNewerVersion(remote: String, current: String): Boolean {
         try {

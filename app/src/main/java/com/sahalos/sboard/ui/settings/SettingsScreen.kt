@@ -2,9 +2,12 @@ package com.sahalos.sboard.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,12 +75,16 @@ import com.sahalos.sboard.BuildConfig
 import com.sahalos.sboard.R
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
+import com.sahalos.sboard.data.BackupManager
+import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.CustomShortcut
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,9 +97,17 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
-    // Preferences states
-    val bottomPadding by preferences.bottomPaddingDp.collectAsStateWithLifecycle(initialValue = 0)
-    val heightRatio by preferences.keyboardHeightRatio.collectAsStateWithLifecycle(initialValue = 1.0f)
+    // Preferences states — ukuran keyboard per orientasi (v1.0.35):
+    // slider di Pengaturan mengedit nilai orientasi yang sedang aktif
+    // (putar HP untuk mengedit yang lain).
+    val isSettingsLandscape = LocalConfiguration.current.orientation ==
+        Configuration.ORIENTATION_LANDSCAPE
+    val bottomPaddingPortrait by preferences.bottomPaddingDp.collectAsStateWithLifecycle(initialValue = 0)
+    val bottomPaddingLandscape by preferences.bottomPaddingLandscape.collectAsStateWithLifecycle(initialValue = 0)
+    val heightRatioPortrait by preferences.keyboardHeightRatio.collectAsStateWithLifecycle(initialValue = 1.0f)
+    val heightRatioLandscape by preferences.keyboardHeightRatioLandscape.collectAsStateWithLifecycle(initialValue = 1.0f)
+    val bottomPadding = if (isSettingsLandscape) bottomPaddingLandscape else bottomPaddingPortrait
+    val heightRatio = if (isSettingsLandscape) heightRatioLandscape else heightRatioPortrait
     val longPressDelay by preferences.longPressDelayMs.collectAsStateWithLifecycle(initialValue = 300L)
     val enableLongPressSymbols by preferences.enableLongPressSymbols.collectAsStateWithLifecycle(initialValue = true)
     val enableVibration by preferences.enableVibration.collectAsStateWithLifecycle(initialValue = true)
@@ -113,8 +129,56 @@ fun SettingsScreen(
         shortcutsList = PassiveSuggestionEngine.getAllShortcuts()
     }
 
+    // Cadangan & Log Crash (v1.0.35)
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var crashCount by remember { mutableStateOf(0) }
+    var showCrashDialog by remember { mutableStateOf(false) }
+    var crashLogText by remember { mutableStateOf("") }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val result = runCatching {
+                    val jsonText = withContext(Dispatchers.IO) {
+                        BackupManager.exportBackup(preferences, clipboardManager)
+                    }
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(jsonText.toByteArray(Charsets.UTF_8))
+                    } ?: error("Tidak bisa membuka berkas tujuan.")
+                    "Cadangan tersimpan."
+                }
+                backupStatus = result.getOrElse { "Gagal mengekspor: ${it.message}" }
+                if (result.isSuccess) {
+                    Toast.makeText(context, "Cadangan tersimpan.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val result = runCatching {
+                    val jsonText = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?.toString(Charsets.UTF_8) ?: error("Tidak bisa membaca berkas.")
+                    }
+                    val res = BackupManager.importBackup(jsonText, preferences, clipboardManager)
+                    refreshShortcuts()
+                    "Dipulihkan: ${res.words} kata, ${res.shortcuts} pintasan, ${res.clips} klip."
+                }
+                backupStatus = result.getOrElse { "Gagal mengimpor: ${it.message}" }
+                Toast.makeText(context, backupStatus, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         refreshShortcuts()
+        crashCount = CrashLogManager.getEntries(context).size
     }
 
     // IME Dynamic Status on Lifecycle ON_RESUME
@@ -356,7 +420,8 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Keyboard Height Slider
+                    // Keyboard Height Slider — mengedit nilai orientasi aktif
+                    // (putar HP untuk mengedit Potret/Lanskap secara terpisah).
                     Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -364,7 +429,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Skala Tinggi Keyboard",
+                                text = "Skala Tinggi Keyboard (${if (isSettingsLandscape) "Lanskap" else "Potret"})",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
@@ -379,7 +444,11 @@ fun SettingsScreen(
                             value = heightRatio,
                             onValueChange = { newRatio ->
                                 coroutineScope.launch {
-                                    preferences.setKeyboardHeightRatio(newRatio)
+                                    if (isSettingsLandscape) {
+                                        preferences.setKeyboardHeightRatioLandscape(newRatio)
+                                    } else {
+                                        preferences.setKeyboardHeightRatio(newRatio)
+                                    }
                                 }
                             },
                             valueRange = 0.75f..1.35f,
@@ -395,7 +464,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Jarak Dagu Bawah (Bottom Margin)",
+                                text = "Jarak Dagu Bawah (Bottom Margin) (${if (isSettingsLandscape) "Lanskap" else "Potret"})",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
@@ -415,7 +484,11 @@ fun SettingsScreen(
                             value = bottomPadding.toFloat(),
                             onValueChange = { newValue ->
                                 coroutineScope.launch {
-                                    preferences.setBottomPaddingDp(newValue.toInt())
+                                    if (isSettingsLandscape) {
+                                        preferences.setBottomPaddingLandscapeDp(newValue.toInt())
+                                    } else {
+                                        preferences.setBottomPaddingDp(newValue.toInt())
+                                    }
                                 }
                             },
                             valueRange = 0f..36f,
@@ -902,7 +975,141 @@ fun SettingsScreen(
                 }
             }
 
+            // 6. SEKSI CADANGAN & PULIHKAN (v1.0.35)
+            SectionTitle(title = "Cadangan & Pulihkan")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Simpan kamus yang dipelajari, pintasan teks, klip, dan semua pengaturan ke satu berkas JSON. Pulihkan di HP ini atau HP lain — data lama tidak dihapus, digabung.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = { exportLauncher.launch("sboard-backup-v1.json") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Ekspor Cadangan", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json")) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Impor Cadangan", fontSize = 13.sp)
+                        }
+                    }
+                    backupStatus?.let { status ->
+                        Text(
+                            text = status,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // 7. SEKSI LOG CRASH (v1.0.35)
+            SectionTitle(title = "Log Crash")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = if (crashCount == 0) {
+                            "Belum ada crash tercatat. Log hanya tersimpan di HP ini, tidak dikirim ke mana pun."
+                        } else {
+                            "$crashCount crash tercatat di HP ini (hanya tersimpan lokal, tidak dikirim ke mana pun)."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                crashLogText = CrashLogManager.shareText(context)
+                                showCrashDialog = true
+                            },
+                            enabled = crashCount > 0,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Lihat Log", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Log Crash Sboard")
+                                    putExtra(Intent.EXTRA_TEXT, CrashLogManager.shareText(context))
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Log Crash"))
+                            },
+                            enabled = crashCount > 0,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Bagikan", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                CrashLogManager.clear(context)
+                                crashCount = 0
+                                Toast.makeText(context, "Log crash dihapus.", Toast.LENGTH_SHORT).show()
+                            },
+                            enabled = crashCount > 0,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Hapus", fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        if (showCrashDialog) {
+            AlertDialog(
+                onDismissRequest = { showCrashDialog = false },
+                title = {
+                    Text(
+                        text = "Log Crash",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        Text(text = crashLogText, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showCrashDialog = false }) {
+                        Text("Tutup")
+                    }
+                }
+            )
         }
 
         if (showShortcutDialog) {

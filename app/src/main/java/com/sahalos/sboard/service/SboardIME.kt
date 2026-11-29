@@ -2,6 +2,7 @@ package com.sahalos.sboard.service
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -54,6 +56,7 @@ import com.sahalos.sboard.MainActivity
 import com.sahalos.sboard.R
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
+import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
@@ -215,6 +218,8 @@ class SboardIME : InputMethodService(),
 
     override fun onCreate() {
         super.onCreate()
+        // Log crash lokal (tanpa server): pasang sekali per proses.
+        CrashLogManager.install(this)
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -308,8 +313,16 @@ class SboardIME : InputMethodService(),
             setViewTreeSavedStateRegistryOwner(this@SboardIME)
 
             setContent {
-                val bottomPadding by preferences.bottomPaddingDp.collectAsStateWithLifecycle(initialValue = 0)
-                val heightRatio by preferences.keyboardHeightRatio.collectAsStateWithLifecycle(initialValue = 1.0f)
+                // Ukuran per orientasi (v1.0.35): potret & lanskap disimpan terpisah
+                // supaya resize di lanskap tidak ikut mengecilkan potret.
+                val isLandscape = LocalConfiguration.current.orientation ==
+                    Configuration.ORIENTATION_LANDSCAPE
+                val bottomPaddingPortrait by preferences.bottomPaddingDp.collectAsStateWithLifecycle(initialValue = 0)
+                val bottomPaddingLandscape by preferences.bottomPaddingLandscape.collectAsStateWithLifecycle(initialValue = 0)
+                val heightRatioPortrait by preferences.keyboardHeightRatio.collectAsStateWithLifecycle(initialValue = 1.0f)
+                val heightRatioLandscape by preferences.keyboardHeightRatioLandscape.collectAsStateWithLifecycle(initialValue = 1.0f)
+                val bottomPadding = if (isLandscape) bottomPaddingLandscape else bottomPaddingPortrait
+                val heightRatio = if (isLandscape) heightRatioLandscape else heightRatioPortrait
                 val enableLongPressSymbols by preferences.enableLongPressSymbols.collectAsStateWithLifecycle(initialValue = true)
                 val enableKeyPopup by preferences.enableKeyPopupPreview.collectAsStateWithLifecycle(initialValue = true)
                 val enableNumberRow by preferences.enableNumberRow.collectAsStateWithLifecycle(initialValue = true)
@@ -582,6 +595,7 @@ class SboardIME : InputMethodService(),
                                 ResizeOverlayView(
                                     currentHeightRatio = previewHeightRatio,
                                     currentBottomPaddingDp = previewBottomPaddingDp,
+                                    isLandscape = isLandscape,
                                     theme = activeTheme,
                                     onHeightRatioChange = { previewHeightRatio = it },
                                     onBottomPaddingChange = { previewBottomPaddingDp = it },
@@ -592,8 +606,13 @@ class SboardIME : InputMethodService(),
                                     onCancel = { switchToKeyboardMode() },
                                     onSave = {
                                         serviceScope.launch {
-                                            preferences.setKeyboardHeightRatio(previewHeightRatio)
-                                            preferences.setBottomPaddingDp(previewBottomPaddingDp)
+                                            if (isLandscape) {
+                                                preferences.setKeyboardHeightRatioLandscape(previewHeightRatio)
+                                                preferences.setBottomPaddingLandscapeDp(previewBottomPaddingDp)
+                                            } else {
+                                                preferences.setKeyboardHeightRatio(previewHeightRatio)
+                                                preferences.setBottomPaddingDp(previewBottomPaddingDp)
+                                            }
                                         }
                                         switchToKeyboardMode()
                                     }

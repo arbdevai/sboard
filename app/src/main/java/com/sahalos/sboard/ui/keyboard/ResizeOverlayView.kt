@@ -46,6 +46,9 @@ fun ResizeOverlayView(
     onReset: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    // v1.0.35: ukuran disimpan terpisah per orientasi — label ini menandai
+    // orientasi yang sedang diedit supaya pengguna tidak salah sangka.
+    isLandscape: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val accentColor = Color(theme.accentColor)
@@ -119,7 +122,7 @@ fun ResizeOverlayView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Tinggi ${(currentHeightRatio * 100).toInt()}% • Reset",
+                        text = "Tinggi ${(currentHeightRatio * 100).toInt()}% • ${if (isLandscape) "Lanskap" else "Potret"} • Reset",
                         color = textColor.copy(alpha = 0.85f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium

@@ -145,7 +145,7 @@ class SboardClipboardManager(private val context: Context) {
         }
     }
 
-    fun addClip(text: String, isPinned: Boolean = false, isSensitive: Boolean = false) {
+    fun addClip(text: String, isPinned: Boolean = false, isSensitive: Boolean = false, timestamp: Long = System.currentTimeMillis()) {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return
 
@@ -164,7 +164,7 @@ class SboardClipboardManager(private val context: Context) {
         val newClip = ClipItem(
             id = UUID.randomUUID().toString(),
             text = cleanText,
-            timestamp = System.currentTimeMillis(),
+            timestamp = timestamp,
             isPinned = isPinned,
             isSensitive = isSensitive
         )

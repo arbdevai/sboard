@@ -73,6 +73,33 @@ object PassiveSuggestionEngine {
         return dbHelper?.getAllShortcuts() ?: emptyList()
     }
 
+    /** Semua kata yang dipelajari (untuk ekspor cadangan). */
+    fun getAllWords(limit: Int = 100000): List<WordRecord> {
+        return try {
+            dbHelper?.loadAllActiveWords(limit) ?: emptyList()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error loading all words: ${e.message}")
+            emptyList()
+        }
+    }
+
+    /**
+     * Impor satu kata dari cadangan: langsung masuk Trie (saran langsung jalan)
+     * dan SQLite di background. Nilai terbesar menang (lihat importWord di helper).
+     */
+    fun importWord(word: String, frequency: Int, lastUsed: Long) {
+        val clean = word.trim().lowercase()
+        if (clean.length < 2 || clean.any { !it.isLetter() }) return
+        trie.insert(WordRecord(word = clean, frequency = frequency.coerceAtLeast(1), lastUsed = lastUsed))
+        scope.launch {
+            try {
+                dbHelper?.importWord(clean, frequency, lastUsed)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error importing word '$clean': ${e.message}")
+            }
+        }
+    }
+
     fun addOrUpdateShortcut(shortcut: String, expansion: String) {
         dbHelper?.addOrUpdateShortcut(shortcut, expansion)
         shortcutsMap[shortcut.trim().lowercase()] = expansion.trim()

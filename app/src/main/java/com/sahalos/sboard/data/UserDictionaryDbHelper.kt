@@ -132,6 +132,33 @@ class UserDictionaryDbHelper(private val context: Context) :
         }
     }
 
+    /**
+     * Impor satu kata dengan frekuensi & waktu terakhir persis seperti di cadangan.
+     * Berbeda dari learnWord (yang menambah frekuensi), ini mengambil nilai
+     * TERBESAR antara yang ada dan yang diimpor supaya impor tidak pernah
+     * menurunkan data yang sudah ada.
+     */
+    fun importWord(word: String, frequency: Int, lastUsed: Long) {
+        val clean = word.trim().lowercase()
+        if (clean.length < 2 || clean.any { !it.isLetter() }) return
+
+        val db = writableDatabase
+        try {
+            db.execSQL(
+                """
+                INSERT INTO $TABLE_WORDS ($COL_WORD, $COL_FREQUENCY, $COL_LAST_USED)
+                VALUES (?, ?, ?)
+                ON CONFLICT($COL_WORD) DO UPDATE SET
+                    $COL_FREQUENCY = MAX($COL_FREQUENCY, excluded.$COL_FREQUENCY),
+                    $COL_LAST_USED = MAX($COL_LAST_USED, excluded.$COL_LAST_USED);
+                """.trimIndent(),
+                arrayOf(clean, frequency.coerceAtLeast(1), lastUsed)
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error importing word '$clean': ${e.message}")
+        }
+    }
+
     fun loadAllActiveWords(limit: Int = 5000): List<WordRecord> {
         val result = mutableListOf<WordRecord>()
         val db = readableDatabase

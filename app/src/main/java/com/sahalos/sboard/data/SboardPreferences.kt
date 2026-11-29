@@ -20,6 +20,12 @@ class SboardPreferences(private val context: Context) {
     companion object {
         val KEY_BOTTOM_PADDING = intPreferencesKey("bottom_padding_dp")
         val KEY_KEYBOARD_HEIGHT = floatPreferencesKey("keyboard_height_ratio")
+        // Ukuran terpisah per orientasi (v1.0.35): satu nilai bersama membuat
+        // resize di lanskap ikut mengecilkan potret. KEY_*_LANDSCAPE kosong
+        // berarti "pakai nilai potret" (migrasi: nilai lama langsung berlaku
+        // untuk kedua orientasi sampai pengguna mengubah salah satunya).
+        val KEY_BOTTOM_PADDING_LANDSCAPE = intPreferencesKey("bottom_padding_dp_landscape")
+        val KEY_KEYBOARD_HEIGHT_LANDSCAPE = floatPreferencesKey("keyboard_height_ratio_landscape")
         val KEY_LONG_PRESS_DELAY = longPreferencesKey("long_press_delay_ms")
         val KEY_LONG_PRESS_SYMBOLS = booleanPreferencesKey("long_press_symbols")
         val KEY_VIBRATION = booleanPreferencesKey("enable_vibration")
@@ -37,8 +43,28 @@ class SboardPreferences(private val context: Context) {
         prefs[KEY_BOTTOM_PADDING] ?: backupPrefs.getInt("bottom_padding_dp", 0)
     }
 
+    // Lanskap: key khusus dulu, lalu nilai potret, lalu backup, lalu default.
+    val bottomPaddingLandscape: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[KEY_BOTTOM_PADDING_LANDSCAPE]
+            ?: prefs[KEY_BOTTOM_PADDING]
+            ?: backupPrefs.getInt(
+                "bottom_padding_dp_landscape",
+                backupPrefs.getInt("bottom_padding_dp", 0)
+            )
+    }
+
     val keyboardHeightRatio: Flow<Float> = context.dataStore.data.map { prefs ->
         prefs[KEY_KEYBOARD_HEIGHT] ?: backupPrefs.getFloat("keyboard_height_ratio", 1.0f)
+    }
+
+    // Lanskap: key khusus dulu, lalu nilai potret, lalu backup, lalu default.
+    val keyboardHeightRatioLandscape: Flow<Float> = context.dataStore.data.map { prefs ->
+        prefs[KEY_KEYBOARD_HEIGHT_LANDSCAPE]
+            ?: prefs[KEY_KEYBOARD_HEIGHT]
+            ?: backupPrefs.getFloat(
+                "keyboard_height_ratio_landscape",
+                backupPrefs.getFloat("keyboard_height_ratio", 1.0f)
+            )
     }
 
     val longPressDelayMs: Flow<Long> = context.dataStore.data.map { prefs ->
@@ -92,9 +118,19 @@ class SboardPreferences(private val context: Context) {
         context.dataStore.edit { it[KEY_BOTTOM_PADDING] = dp }
     }
 
+    suspend fun setBottomPaddingLandscapeDp(dp: Int) {
+        backupPrefs.edit().putInt("bottom_padding_dp_landscape", dp).apply()
+        context.dataStore.edit { it[KEY_BOTTOM_PADDING_LANDSCAPE] = dp }
+    }
+
     suspend fun setKeyboardHeightRatio(ratio: Float) {
         backupPrefs.edit().putFloat("keyboard_height_ratio", ratio).apply()
         context.dataStore.edit { it[KEY_KEYBOARD_HEIGHT] = ratio }
+    }
+
+    suspend fun setKeyboardHeightRatioLandscape(ratio: Float) {
+        backupPrefs.edit().putFloat("keyboard_height_ratio_landscape", ratio).apply()
+        context.dataStore.edit { it[KEY_KEYBOARD_HEIGHT_LANDSCAPE] = ratio }
     }
 
     suspend fun setLongPressDelayMs(delay: Long) {

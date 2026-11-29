@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.sahalos.sboard.clipboard.SboardClipboardManager
+import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.ui.settings.SettingsScreen
 import com.sahalos.sboard.ui.theme.SboardAppTheme
@@ -18,6 +19,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Log crash lokal (tanpa server): pasang sekali per proses.
+        CrashLogManager.install(this)
         preferences = SboardPreferences(this)
         clipboardManager = SboardClipboardManager(this)
 
