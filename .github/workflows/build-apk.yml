@@ -124,6 +124,14 @@ jobs:
             echo "is_release=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: Rename APK with version
+        if: steps.check_release.outputs.is_release == 'true'
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          TAG="${{ steps.check_release.outputs.tag }}"
+          mv "$APK" "app/build/outputs/apk/release/Sboard-${TAG}.apk"
+          ls -la app/build/outputs/apk/release/
+
       - name: Generate Release Notes
         if: steps.check_release.outputs.is_release == 'true'
         env:
