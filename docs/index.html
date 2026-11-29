@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Sboard — keyboard Android berbahasa Indonesia yang ringan (±3,2 MB), cepat, dan privat. Tanpa akun, tanpa iklan, tanpa pelacakan." />
+    <link rel="icon" href="data:," />
+    <title>Sboard — Keyboard Android Ringan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef0f2;
+        --bg-raise: #ffffff;
+        --panel: #ffffff;
+        --ink: #14161a;
+        --ink-soft: #454b54;
+        --ink-faint: #6d747e;
+        --line: #d9dce1;
+        --accent: #b97a08;
+        --accent-strong: #9a6503;
+        --accent-ink: #ffffff;
+        --accent-soft: #fdf3dd;
+        --key: #ffffff;
+        --key-edge: #ccd0d7;
+        --key-shadow: #b9bec7;
+        --key-ink: #1c1f24;
+        --key-sub: #8a919c;
+        --key-fn: #e7eaee;
+        --phone: #17191d;
+        --phone-screen: #f7f8f9;
+        --good: #1e7d46;
+        --radius: 14px;
+        --key-h: 46px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c0d10;
+          --bg-raise: #121317;
+          --panel: #15171c;
+          --ink: #f2f3f5;
+          --ink-soft: #b7bcc4;
+          --ink-faint: #828a95;
+          --line: #262a31;
+          --accent: #ffb224;
+          --accent-strong: #ffc95e;
+          --accent-ink: #1a1405;
+          --accent-soft: #2a2110;
+          --key: #23262d;
+          --key-edge: #343943;
+          --key-shadow: #0a0b0d;
+          --key-ink: #eceef1;
+          --key-sub: #79818d;
+          --key-fn: #1a1d22;
+          --phone: #050607;
+          --phone-screen: #101216;
+          --good: #4cc984;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { transition: none !important; animation: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Manrope", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, h3 { font-family: "Archivo", "Manrope", sans-serif; line-height: 1.12; margin: 0; }
+      p { margin: 0; }
+      a { color: var(--accent-strong); }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+      .mono { font-family: "IBM Plex Mono", monospace; }
+
+      /* ---------- top bar ---------- */
+      .topbar {
+        position: sticky; top: 0; z-index: 40;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar-in { display: flex; align-items: center; gap: 18px; min-height: 58px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+      .brand-mark {
+        width: 30px; height: 30px; border-radius: 8px; flex: none;
+        background: var(--accent); color: var(--accent-ink);
+        display: grid; place-items: center;
+        font-family: "Archivo", sans-serif; font-weight: 900; font-size: 17px;
+        box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 55%, #000);
+      }
+      .topnav { margin-left: auto; display: flex; gap: 4px; }
+      .topnav a {
+        color: var(--ink-soft); text-decoration: none; font-weight: 600; font-size: 14.5px;
+        padding: 9px 12px; border-radius: 9px; min-height: 36px; display: inline-flex; align-items: center;
+      }
+      .topnav a:hover { color: var(--ink); background: var(--bg-raise); }
+      .topnav a.cta { background: var(--accent); color: var(--accent-ink); }
+      .topnav a.cta:hover { background: var(--accent-strong); color: var(--accent-ink); }
+      @media (max-width: 640px) { .topnav a:not(.cta) { display: none; } }
+
+      /* ---------- hero ---------- */
+      .hero { padding: 56px 0 30px; }
+      .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; }
+      @media (max-width: 920px) { .hero-grid { grid-template-columns: 1fr; gap: 36px; } .hero { padding-top: 36px; } }
+      .hero h1 { font-size: clamp(40px, 6.2vw, 64px); font-weight: 900; letter-spacing: -0.025em; margin: 0 0 16px; }
+      .hero h1 .hl { color: var(--accent-strong); }
+      .hero .lede { font-size: 18.5px; color: var(--ink-soft); max-width: 34em; }
+      .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 9px;
+        min-height: 48px; padding: 12px 22px; border-radius: 12px;
+        font-weight: 700; font-size: 16px; text-decoration: none;
+        border: 1px solid transparent; cursor: pointer;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+      .btn-primary:hover { background: var(--accent-strong); }
+      .btn-ghost { background: var(--bg-raise); color: var(--ink); border-color: var(--line); }
+      .btn-ghost:hover { border-color: var(--ink-faint); }
+      .btn svg { width: 19px; height: 19px; flex: none; }
+      .hero-note { margin-top: 14px; font-size: 14px; color: var(--ink-faint); }
+      .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 40px; }
+      .stat { background: var(--panel); padding: 16px 18px; }
+      .stat b { display: block; font-family: "Archivo", sans-serif; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+      .stat span { font-size: 13.5px; color: var(--ink-faint); }
+      @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+      /* ---------- phone / demo ---------- */
+      .phone {
+        background: var(--phone); border-radius: 38px; padding: 12px;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.2);
+        max-width: 430px; margin: 0 auto; width: 100%;
+      }
+      .phone-screen { background: var(--phone-screen); border-radius: 28px; overflow: hidden; }
+      .demo-head { padding: 16px 16px 10px; }
+      .demo-head .who { font-size: 12.5px; font-weight: 700; color: var(--ink-faint); letter-spacing: 0.04em; text-transform: uppercase; }
+      .demo-text {
+        min-height: 64px; font-size: 16.5px; color: var(--ink); padding: 4px 2px 0;
+        word-break: break-word; white-space: pre-wrap;
+      }
+      .demo-text .ph { color: var(--ink-faint); }
+      .demo-text .caret { display: inline-block; width: 2px; height: 1.05em; background: var(--accent); vertical-align: -0.18em; margin-left: 1px; animation: blink 1.1s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      /* ---------- keyboard demo: meniru keyboard Sboard asli ---------- */
+      .kbzone {
+        --kb-bg: #000000;
+        --kb-key: #1e1e21;
+        --kb-key-ink: #f4f4f6;
+        --kb-sub: #8b8b93;
+        --kb-dim: #8b8b93;
+        --kb-shadow: none;
+        --kb-enter: #3a7bfd;
+        background: var(--kb-bg);
+      }
+      .kbzone.light {
+        --kb-bg: #e9ebee;
+        --kb-key: #ffffff;
+        --kb-key-ink: #1f2126;
+        --kb-sub: #8a919c;
+        --kb-dim: #9aa0a8;
+        --kb-shadow: 0 1px 2px rgba(23, 25, 30, 0.28);
+      }
+      .kb-topbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; }
+      .kb-mods { display: flex; gap: 15px; flex: 1; align-items: center; }
+      .kb-mod {
+        background: none; border: 0; padding: 4px 0; cursor: pointer;
+        font-family: "Manrope", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+        color: var(--kb-key-ink); min-height: 32px;
+      }
+      .kb-mod.on { color: var(--kb-enter); }
+      .kb-brandtxt { font-size: 13.5px; font-weight: 600; color: var(--kb-dim); white-space: nowrap; }
+      .kb-tools { display: flex; gap: 4px; flex: 1; justify-content: flex-end; align-items: center; }
+      .kb-tool {
+        background: none; border: 0; cursor: pointer; padding: 5px;
+        color: var(--kb-key-ink); display: grid; place-items: center;
+        min-height: 32px; min-width: 32px; border-radius: 7px;
+      }
+      .kb-tool svg { width: 20px; height: 20px; }
+      .suggest-bar {
+        display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: stretch;
+        min-height: 40px;
+      }
+      .suggest-bar button {
+        background: none; border: 0; font: inherit; font-size: 15px; font-weight: 600;
+        color: var(--kb-dim); cursor: pointer; padding: 8px 4px; min-height: 40px;
+      }
+      .suggest-bar button.mid { color: var(--kb-key-ink); font-weight: 700; }
+      .suggest-bar button.brand { color: var(--kb-dim); font-weight: 600; cursor: default; }
+      .kb { padding: 4px 6px 12px; display: flex; flex-direction: column; gap: 6px; }
+      .kb-row { display: flex; gap: 5px; }
+      .key {
+        flex: 1 1 0; min-width: 0; height: var(--key-h);
+        background: var(--kb-key); color: var(--kb-key-ink);
+        border: 0; box-shadow: var(--kb-shadow);
+        border-radius: 9px; cursor: pointer; position: relative;
+        font-family: "Manrope", sans-serif; font-size: 16.5px; font-weight: 500;
+        display: flex; align-items: center; justify-content: center;
+        padding: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+      }
+      .key:active { filter: brightness(1.4); }
+      .kbzone.light .key:active { filter: brightness(0.93); }
+      .key .sub { position: absolute; top: 2px; right: 5px; font-size: 9.5px; font-weight: 600; color: var(--kb-sub); }
+      .key.fn { flex-grow: 1.55; font-size: 14px; font-weight: 600; }
+      .key.space { flex-grow: 5.2; font-size: 13.5px; font-weight: 600; color: var(--kb-dim); }
+      .key.wide { flex-grow: 1.55; }
+      .key.enter { background: var(--kb-enter); color: #ffffff; flex-grow: 1.55; font-size: 19px; }
+      .key.enter:active { filter: brightness(1.12); }
+      .key.on { box-shadow: inset 0 0 0 2px var(--kb-enter); color: var(--kb-enter); }
+      .key svg { width: 21px; height: 21px; }
+      .demo-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 18px; }
+      .ctl { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 600; color: var(--ink-soft); min-height: 36px; cursor: pointer; }
+      .switch-input {
+        appearance: none; -webkit-appearance: none;
+        width: 46px; height: 27px; flex: none; margin: 0; cursor: pointer;
+        border-radius: 999px; background: var(--line); position: relative;
+        transition: background 0.15s; border: 0;
+      }
+      .switch-input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: left 0.15s; }
+      .switch-input:checked { background: var(--accent); }
+      .switch-input:checked::after { left: 22px; }
+      .switch-input:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+      .ctl input[type="range"] { width: 130px; accent-color: var(--accent); min-height: 36px; }
+      .demo-caption { font-size: 13.5px; color: var(--ink-faint); margin-top: 10px; }
+
+      /* ---------- sections ---------- */
+      section { padding: 54px 0 8px; }
+      .sec-head { max-width: 42em; margin-bottom: 30px; }
+      .sec-head h2 { font-size: clamp(27px, 3.6vw, 36px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+      .sec-head p { color: var(--ink-soft); font-size: 17px; }
+
+      .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      @media (max-width: 920px) { .features { grid-template-columns: repeat(2, 1fr); } }
+      @media (max-width: 600px) { .features { grid-template-columns: 1fr; } }
+      .feat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+      .feat .ic {
+        width: 42px; height: 42px; border-radius: 11px; margin-bottom: 14px;
+        background: var(--accent-soft); color: var(--accent-strong);
+        display: grid; place-items: center;
+      }
+      .feat .ic svg { width: 22px; height: 22px; }
+      .feat h3 { font-size: 17.5px; font-weight: 700; margin-bottom: 7px; }
+      .feat p { font-size: 15px; color: var(--ink-soft); }
+
+      .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+      @media (max-width: 860px) { .split { grid-template-columns: 1fr; gap: 24px; } }
+      .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+      .checklist li { display: flex; gap: 12px; font-size: 16px; color: var(--ink-soft); }
+      .checklist li b { color: var(--ink); }
+      .checklist .ck { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; margin-top: 1px; }
+      .checklist .ck svg { width: 14px; height: 14px; }
+      .pc-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+      .pc-box h3 { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+      .pc-box p { color: var(--ink-soft); font-size: 15.5px; margin-bottom: 16px; }
+      .kbd-row { display: flex; flex-wrap: wrap; gap: 7px; }
+      kbd {
+        font-family: "IBM Plex Mono", monospace; font-size: 13px; font-weight: 600;
+        background: var(--key); color: var(--key-ink);
+        border: 1px solid var(--key-edge); border-bottom: 2px solid var(--key-shadow);
+        border-radius: 6px; padding: 4px 8px;
+      }
+
+      .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+      @media (max-width: 920px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+      @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+      .step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+      .step .n { font-family: "IBM Plex Mono", monospace; font-weight: 600; font-size: 13px; color: var(--accent-strong); background: var(--accent-soft); display: inline-block; padding: 3px 9px; border-radius: 999px; margin-bottom: 12px; }
+      .step h3 { font-size: 16.5px; font-weight: 700; margin-bottom: 6px; }
+      .step p { font-size: 14.5px; color: var(--ink-soft); }
+
+      .rel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+      .rel-item { display: grid; grid-template-columns: 130px 1fr; gap: 18px; padding: 20px 22px; }
+      .rel-item + .rel-item { border-top: 1px solid var(--line); }
+      @media (max-width: 600px) { .rel-item { grid-template-columns: 1fr; gap: 8px; } }
+      .rel-ver { font-family: "IBM Plex Mono", monospace; font-weight: 600; font-size: 15px; }
+      .rel-ver .tag { display: inline-block; margin-top: 6px; font-size: 11.5px; font-family: "Manrope", sans-serif; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 2px 9px; }
+      .rel-item ul { margin: 0; padding-left: 18px; color: var(--ink-soft); font-size: 15px; }
+      .rel-item li + li { margin-top: 3px; }
+
+      .download {
+        margin-top: 54px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 20px; padding: 36px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 30px; align-items: center;
+      }
+      @media (max-width: 760px) { .download { grid-template-columns: 1fr; padding: 26px; } }
+      .download h2 { font-size: clamp(24px, 3.4vw, 32px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+      .download p { color: var(--ink-soft); }
+      .dl-meta { font-family: "IBM Plex Mono", monospace; font-size: 14px; color: var(--ink-soft); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 7px; }
+      .dl-meta div { display: flex; justify-content: space-between; gap: 14px; }
+      .dl-meta span:first-child { color: var(--ink-faint); }
+      .dl-meta span:last-child { font-weight: 600; color: var(--ink); text-align: right; }
+
+      footer { margin-top: 64px; border-top: 1px solid var(--line); padding: 26px 0 40px; }
+      .foot { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; color: var(--ink-faint); font-size: 14.5px; }
+      .foot a { color: var(--ink-soft); font-weight: 600; text-decoration: none; padding: 6px 2px; display: inline-block; min-height: 32px; }
+      .foot a:hover { color: var(--accent-strong); }
+      .foot .sp { margin-left: auto; }
+      @media (max-width: 640px) { .foot .sp { margin-left: 0; } }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <a class="brand" href="#atas"><span class="brand-mark">S</span>Sboard</a>
+        <nav class="topnav">
+          <a href="#fitur">Fitur</a>
+          <a href="#privasi">Privasi</a>
+          <a href="#instal">Cara Pasang</a>
+          <a href="#rilis">Rilis</a>
+          <a class="cta" href="#unduh">Unduh</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="atas">
+      <!-- ================= HERO + DEMO ================= -->
+      <div class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <h1>Keyboard Android yang <span class="hl">ringan</span>, cepat, dan jaga privasi.</h1>
+            <p class="lede">Sboard adalah keyboard berbahasa Indonesia seukuran ±3,2 MB. Tanpa akun, tanpa iklan, tanpa pelacakan — kamus, pintasan, dan klipmu tersimpan di HP-mu sendiri, bukan di server orang.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary js-download" data-label-prefix="Unduh " href="https://github.com/arbdevai/sboard/releases/download/v1.0.37/Sboard-v1.0.37.apk">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+                <span class="dl-btn-text">Unduh v1.0.37</span>
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/arbdevai/sboard" target="_blank" rel="noopener">Lihat di GitHub</a>
+            </div>
+            <p class="hero-note">APK ±3,2 MB · Android 11 ke atas · Gratis, tanpa iklan</p>
+            <div class="stats">
+              <div class="stat"><b>±3,2 MB</b><span>Ukuran APK rilis</span></div>
+              <div class="stat"><b>0</b><span>Iklan &amp; pelacak</span></div>
+              <div class="stat"><b>100%</b><span>Data ketikan offline</span></div>
+              <div class="stat"><b>∞</b><span>Riwayat papan klip</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="phone" aria-label="Demo keyboard Sboard yang bisa dicoba">
+              <div class="phone-screen">
+                <div class="demo-head">
+                  <div class="who">Coba ketik di sini</div>
+                  <div class="demo-text" id="demoText"><span class="ph">Ketuk tombol di bawah…</span><span class="caret"></span></div>
+                </div>
+                <div class="kbzone" id="kbZone">
+                  <div class="kb-topbar">
+                    <div class="kb-mods">
+                      <button type="button" class="kb-mod" id="modCtrl">CTRL</button>
+                      <button type="button" class="kb-mod" id="modShift">SHIFT</button>
+                      <button type="button" class="kb-mod" id="modFn">FN</button>
+                    </div>
+                    <div class="kb-brandtxt">Sboard</div>
+                    <div class="kb-tools">
+                      <button type="button" class="kb-tool" aria-label="Papan klip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button>
+                      <button type="button" class="kb-tool" aria-label="Ubah ukuran keyboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button>
+                      <button type="button" class="kb-tool" aria-label="Pengaturan keyboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    </div>
+                  </div>
+                  <div class="suggest-bar" id="suggestBar">
+                    <button type="button" data-sug="0"></button>
+                    <button type="button" class="mid brand" data-sug="1">Sboard</button>
+                    <button type="button" data-sug="2"></button>
+                  </div>
+                  <div class="kb" id="kb"></div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-controls">
+              <label class="ctl">
+                <input type="checkbox" class="switch-input" id="numToggle" checked aria-label="Baris angka" />
+                Baris angka
+              </label>
+              <label class="ctl">
+                <input type="checkbox" class="switch-input" id="themeToggle" aria-label="Tema terang Material Light" />
+                Tema terang
+              </label>
+              <label class="ctl">Tinggi tombol
+                <input type="range" id="sizeRange" min="38" max="58" value="46" step="1" aria-label="Tinggi tombol demo" />
+              </label>
+            </div>
+            <p class="demo-caption">Persis keyboard aslinya: baris CTRL/SHIFT/FN, tema bawaan OLED Black — aktifkan <b>Tema terang</b> untuk Material Light. Baris angka aktif → karakter spesial <span class="mono">!@#$…</span> jadi long-press di baris QWERTY; baris angka mati → baris QWERTY berganti jadi angka <span class="mono">1–0</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= FITUR ================= -->
+      <section id="fitur">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Fitur yang kepakai tiap hari</h2>
+            <p>Bukan daftar pajangan — ini yang benar-benar jalan di Sboard v1.0.35.</p>
+          </div>
+          <div class="features">
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div>
+              <h3>Saran kata adaptif</h3>
+              <p>Kamus awal Bahasa Indonesia plus kata yang dipelajari dari ketikanmu. Kata yang baru diketik sekali belum jadi saran — harus dua kali dulu, jadi typo sekali lewat tidak mencemari saran berikutnya.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></div>
+              <h3>Papan klip tanpa batas</h3>
+              <p>Riwayat salinan tidak dibatasi jumlahnya — salin sekarang, tempel minggu depan. Klip sensitif dari password manager tidak pernah dicatat.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg></div>
+              <h3>Ukuran per orientasi</h3>
+              <p>Tinggi keyboard dan jarak bawah disimpan terpisah untuk potret dan lanskap. Kecilkan di lanskap, potretmu tidak ikut mengecil — bug lama yang akhirnya beres di v1.0.35.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
+              <h3>Cadangan &amp; pulihkan</h3>
+              <p>Kamus, pintasan teks, klip, dan semua pengaturan diekspor ke satu berkas JSON. Ganti HP atau install ulang tinggal impor — sifatnya gabung, bukan menimpa yang sudah ada.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></div>
+              <h3>Pintasan teks</h3>
+              <p>Ketik singkatan, tekan spasi, teks panjang langsung mengembang. Misalnya <span class="mono">akunpro</span> menjadi alamat email lengkap — tidak perlu mengetik ulang hal yang sama setiap hari.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg></div>
+              <h3>Tata letak lengkap</h3>
+              <p>Baris angka opsional, halaman simbol lengkap termasuk tanda <span class="mono">=</span>, numpad, dan baris Fn. Tinggi jendela keyboard tetap stabil saat pindah dari QWERTY ke simbol — tidak melompat-lompat.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.65-.75 1.65-1.65 0-.44-.18-.84-.46-1.13-.26-.27-.4-.64-.4-1.02A1.65 1.65 0 0 1 14.44 17h2.02C20.9 17 22 13.96 22 10.6 22 5.9 17.5 2 12 2z"/></svg></div>
+              <h3>Tema bawaan</h3>
+              <p>Beberapa palet tema, termasuk OLED Black yang benar-benar hitam untuk hemat baterai di layar OLED. Tinggal pilih di Pengaturan.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4"/></svg></div>
+              <h3>Update terverifikasi</h3>
+              <p>Cek dan pasang rilis baru langsung dari Pengaturan. Sebelum dipasang, APK diverifikasi nama paket dan tanda tangannya — bukan sekadar nama berkas.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+              <h3>Log crash lokal</h3>
+              <p>Kalau keyboard crash, rinciannya tersimpan di HP dan bisa dilihat, dibagikan, atau dihapus dari Pengaturan. Tidak ada pengiriman diam-diam ke server mana pun.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PRIVASI + PC ================= -->
+      <section id="privasi">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Privat secara desain, bukan janji</h2>
+            <p>Keyboard melihat semua yang kamu ketik — kata sandi, chat, nomor rekening. Sboard dibuat supaya tidak ada satu pun yang perlu kamu percayakan ke server.</p>
+          </div>
+          <div class="split">
+            <ul class="checklist">
+              <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><b>Bekerja offline.</b> Tidak ada data ketikan yang keluar dari HP — kamus dan pembelajaran kata semua lokal.</span></li>
+              <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><b>Tanpa akun, iklan, analitik,</b> atau crash reporting pihak ketiga. Tidak ada yang dilacak, tidak ada profil yang dibangun.</span></li>
+              <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><b>Satu-satunya koneksi jaringan</b> adalah saat kamu sendiri menekan “Periksa Pembaruan” di Pengaturan (ke GitHub), dan unduhan font emoji sekali via Play Services.</span></li>
+              <li><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><b>Klip sensitif tidak dicatat.</b> Salinan dari password manager dan sumber sensitif lain dilewati oleh papan klip.</span></li>
+            </ul>
+            <div class="pc-box">
+              <h3>Rasa keyboard PC</h3>
+              <p>Sboard membawa shortcut desktop ke Android: seleksi semua, salin-tempel, undo/redo, hapus satu kata, dan lompat antar kata — plus pemilih ujung seleksi ganda dan geser spacebar untuk menggeser kursor dengan presisi.</p>
+              <div class="kbd-row">
+                <span><kbd>Ctrl</kbd>+<kbd>A</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>C</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>X</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>Z</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>Y</kbd></span>
+                <span><kbd>Ctrl</kbd>+<kbd>⌫</kbd> hapus kata</span>
+                <span><kbd>Ctrl</kbd>+<kbd>←</kbd><kbd>→</kbd> lompat kata</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= INSTAL ================= -->
+      <section id="instal">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Pasang dalam semenit</h2>
+            <p>Sboard didistribusikan sebagai APK langsung dari GitHub Releases — tidak lewat Play Store.</p>
+          </div>
+          <div class="steps">
+            <div class="step"><span class="n">LANGKAH 1</span><h3>Unduh APK</h3><p>Ambil APK rilis terbaru (±3,2 MB) dari tombol unduh di halaman ini. Berkas rilis kini bernama sesuai versi, formatnya <span class="mono">Sboard-vX.Y.Z.apk</span>.</p></div>
+            <div class="step"><span class="n">LANGKAH 2</span><h3>Pasang</h3><p>Buka berkasnya dan izinkan “sumber tidak dikenal” untuk Sboard bila Android memintanya.</p></div>
+            <div class="step"><span class="n">LANGKAH 3</span><h3>Aktifkan</h3><p>Buka aplikasi Sboard, ketuk <b>Aktifkan</b>, lalu pilih Sboard di daftar keyboard.</p></div>
+            <div class="step"><span class="n">LANGKAH 4</span><h3>Jadikan default</h3><p>Ketuk <b>Pilih Default</b>, dan selesai. Ukuran, tema, dan fitur lain diatur dari aplikasi Sboard.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= RILIS ================= -->
+      <section id="rilis">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Riwayat rilis terakhir</h2>
+            <p>Catatan lengkap tiap versi ada di <a href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+          </div>
+          <div class="rel">
+            <div class="rel-item">
+              <div class="rel-ver">v1.0.35<br /><span class="tag">TERBARU</span></div>
+              <ul>
+                <li>Ukuran keyboard per orientasi — potret dan lanskap disimpan terpisah.</li>
+                <li>Cadangan &amp; pulihkan: kamus, pintasan, klip, dan pengaturan ke satu berkas JSON (impor bersifat gabung).</li>
+                <li>Log crash lokal di Pengaturan — bisa dilihat, dibagikan, dihapus.</li>
+                <li>Updater kini memverifikasi tanda tangan APK, bukan hanya nama paket.</li>
+              </ul>
+            </div>
+            <div class="rel-item">
+              <div class="rel-ver">v1.0.34</div>
+              <ul>
+                <li>APK menyusut dari 43,5 MB menjadi ±3,2 MB (R8 + shrink resources).</li>
+                <li>Saran kata diperbaiki — typo sekali ketik tidak langsung jadi saran.</li>
+                <li>Karakter spesial pindah jadi long-press di baris QWERTY saat baris angka aktif; simbol <span class="mono">=</span> ditambahkan.</li>
+                <li>Batas 40 klip dihapus — papan klip benar-benar tanpa batas.</li>
+              </ul>
+            </div>
+            <div class="rel-item">
+              <div class="rel-ver">v1.0.33</div>
+              <ul>
+                <li>Perbaikan paste ganda pada <kbd>Ctrl</kbd>+<kbd>V</kbd> dan undo ganda.</li>
+                <li>Penghapusan tukar huruf diam-diam di tepi tombol yang menyebabkan typo.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="download" id="unduh">
+            <div>
+              <h2>Siap ganti keyboard?</h2>
+              <p>Unduh Sboard <span id="dlIntroVersion">v1.0.37</span> sekarang. Pembaruan berikutnya cukup dicek dari Pengaturan di dalam aplikasi — lengkap dengan verifikasi tanda tangan sebelum terpasang.</p>
+              <div class="hero-actions">
+                <a class="btn btn-primary js-download" data-label-prefix="Unduh Sboard " href="https://github.com/arbdevai/sboard/releases/download/v1.0.37/Sboard-v1.0.37.apk">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+                  <span class="dl-btn-text">Unduh Sboard v1.0.37</span>
+                </a>
+                <a class="btn btn-ghost" href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">Semua rilis</a>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <div><span>Versi</span><span id="dlVersion">1.0.37</span></div>
+              <div><span>Nama berkas rilis</span><span id="dlFileName">Sboard-v1.0.37.apk</span></div>
+              <div><span>Ukuran</span><span id="dlSize">±3,2 MB</span></div>
+              <div><span>Android</span><span>11 (API 30)+</span></div>
+              <div><span>Lisensi pakai</span><span>Gratis · tanpa iklan</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <span><b style="color: var(--ink);">Sboard</b> — keyboard Android ringan oleh arbdevai.</span>
+        <span class="sp">
+          <a href="https://github.com/arbdevai/sboard" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/arbdevai/sboard/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var kb = document.getElementById('kb');
+        var kbZone = document.getElementById('kbZone');
+        var textEl = document.getElementById('demoText');
+        var sugBar = document.getElementById('suggestBar');
+        var sugBtns = Array.prototype.slice.call(document.querySelectorAll('#suggestBar button'));
+        var numToggle = document.getElementById('numToggle');
+        var themeToggle = document.getElementById('themeToggle');
+        var sizeRange = document.getElementById('sizeRange');
+        var modCtrl = document.getElementById('modCtrl');
+        var modShift = document.getElementById('modShift');
+        var modFn = document.getElementById('modFn');
+
+        var WORDS = ['yang','dan','di','saya','itu','untuk','tidak','ini','dengan','akan','dari','kita','ada','ke','bisa','sudah','juga','atau','pada','dalam','karena','kalau','jadi','halo','hai','apa','kabar','baik','makasih','terima','kasih','selamat','pagi','siang','sore','malam','besok','hari','ini','besok','tolong','maaf','iya','enggak','nggak','banget','lagi','mau','pergi','makan','minum','kerja','pulang','rumah','nanti','sekarang','sudah','belum','kapan','dimana','kenapa','gimana','bagaimana','boleh','coba','lihat','dengar','bilang','tahu','pikir','rasa','suka','senang','sedih','marah','capek','lapar','haus','tidur','bangun','main','belajar','baca','tulis','ketik','hal','halo','hapus','kirim','balas','telepon','pesan','uang','harga','murah','mahal','baru','lama','besar','kecil','cepat','lambat','bagus','jelek','benar','salah','semua','banyak','sedikit','setiap','orang','teman','keluarga','anak','bapak','ibu','kakak','adik','selalu','sering','kadang','pernah','mungkin','pasti','harus','perlu','ingin','cinta','sayang','rindu','semoga','amin','oke','siap','mantap','keren','hebat','semangat','sukses','sehat','bahagia'];
+        var STARTERS = ['yang', 'dan', 'saya'];
+
+        var text = '';
+        var shiftOn = false;
+        var numRow = true;
+
+        var SUBS_NUM_ON  = ['!','@','#','$','%','^','&','*','(',')'];
+        var SUBS_NUM_OFF = ['1','2','3','4','5','6','7','8','9','0'];
+        var SUBS_ROW2 = ['[',']','{','}','\\','|','-','+','/'];
+        var SUBS_ROW3 = ['_','"',"'",':',';','!','?'];
+        var ROW1 = 'qwertyuiop'.split('');
+        var ROW2 = 'asdfghjkl'.split('');
+        var ROW3 = 'zxcvbnm'.split('');
+
+        var SVG_BACKSPACE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9L2 12l7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>';
+        var SVG_SMILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>';
+
+        function el(tag, cls, label) {
+          var b = document.createElement(tag);
+          if (cls) b.className = cls;
+          if (label != null) b.textContent = label;
+          return b;
+        }
+
+        function letterKey(ch, sub) {
+          var b = el('button', 'key', shiftOn ? ch.toUpperCase() : ch);
+          b.type = 'button';
+          b.setAttribute('aria-label', 'Tombol ' + ch);
+          if (sub) {
+            var s = el('span', 'sub', sub);
+            b.appendChild(s);
+          }
+          b.addEventListener('click', function () {
+            typeChar(shiftOn ? ch.toUpperCase() : ch);
+            if (shiftOn) { shiftOn = false; render(); }
+          });
+          return b;
+        }
+
+        function punctKey(ch, sub) {
+          var b = el('button', 'key', ch);
+          b.type = 'button';
+          b.setAttribute('aria-label', 'Tombol ' + ch);
+          if (sub) b.appendChild(el('span', 'sub', sub));
+          b.addEventListener('click', function () { typeChar(ch); });
+          return b;
+        }
+
+        function render() {
+          kb.innerHTML = '';
+          modShift.classList.toggle('on', shiftOn);
+          if (numRow) {
+            var nr = el('div', 'kb-row');
+            '1234567890'.split('').forEach(function (d) {
+              nr.appendChild(letterKey(d, null));
+            });
+            kb.appendChild(nr);
+          }
+          var r1 = el('div', 'kb-row');
+          ROW1.forEach(function (ch, i) {
+            r1.appendChild(letterKey(ch, numRow ? SUBS_NUM_ON[i] : SUBS_NUM_OFF[i]));
+          });
+          kb.appendChild(r1);
+
+          var r2 = el('div', 'kb-row');
+          r2.style.padding = '0 16px';
+          ROW2.forEach(function (ch, i) { r2.appendChild(letterKey(ch, SUBS_ROW2[i])); });
+          kb.appendChild(r2);
+
+          var r3 = el('div', 'kb-row');
+          var sh = el('button', 'key fn' + (shiftOn ? ' on' : ''), '⇧');
+          sh.type = 'button';
+          sh.style.fontSize = '19px';
+          sh.setAttribute('aria-label', 'Shift');
+          sh.addEventListener('click', function () { shiftOn = !shiftOn; render(); });
+          r3.appendChild(sh);
+          ROW3.forEach(function (ch, i) { r3.appendChild(letterKey(ch, SUBS_ROW3[i])); });
+          var bk = el('button', 'key fn');
+          bk.type = 'button';
+          bk.innerHTML = SVG_BACKSPACE;
+          bk.setAttribute('aria-label', 'Hapus');
+          bk.addEventListener('click', function () { text = text.slice(0, -1); paint(); });
+          r3.appendChild(bk);
+          kb.appendChild(r3);
+
+          var r4 = el('div', 'kb-row');
+          var sym = el('button', 'key fn', '?123');
+          sym.type = 'button';
+          sym.addEventListener('click', function () { typeChar('='); });
+          r4.appendChild(sym);
+          var emo = el('button', 'key');
+          emo.type = 'button';
+          emo.innerHTML = SVG_SMILE;
+          emo.setAttribute('aria-label', 'Emoji');
+          emo.addEventListener('click', function () { typeChar('😊'); });
+          r4.appendChild(emo);
+          r4.appendChild(punctKey(',', '<'));
+          var sp = el('button', 'key space', 'Sboard');
+          sp.type = 'button';
+          sp.setAttribute('aria-label', 'Spasi');
+          sp.addEventListener('click', function () { typeChar(' '); });
+          r4.appendChild(sp);
+          r4.appendChild(punctKey('.', '>'));
+          var ent = el('button', 'key enter', '↵');
+          ent.type = 'button';
+          ent.setAttribute('aria-label', 'Enter');
+          ent.addEventListener('click', function () { typeChar('\n'); });
+          r4.appendChild(ent);
+          kb.appendChild(r4);
+        }
+
+        function currentWord() {
+          var m = text.match(/([A-Za-z]+)$/);
+          return m ? m[1].toLowerCase() : '';
+        }
+
+        function suggestions() {
+          var w = currentWord();
+          if (!w) return STARTERS;
+          var seen = {}, out = [];
+          function collect(prefix) {
+            WORDS.forEach(function (x) {
+              if (x.indexOf(prefix) === 0 && x !== w && !seen[x]) { seen[x] = 1; out.push(x); }
+            });
+          }
+          collect(w);
+          if (out.length < 3 && w.length > 2) collect(w.slice(0, 2));
+          var res = out.slice(0, 3);
+          while (res.length < 3) res.push('');
+          return res;
+        }
+
+        function paint() {
+          if (!text) {
+            sugBar.style.gridTemplateColumns = '1fr';
+            sugBtns.forEach(function (b, i) {
+              if (i === 1) {
+                b.textContent = 'Sboard';
+                b.className = 'mid brand';
+                b.disabled = true;
+                b.style.display = '';
+              } else {
+                b.textContent = '';
+                b.className = '';
+                b.disabled = true;
+                b.style.display = 'none';
+              }
+            });
+          } else {
+            sugBar.style.gridTemplateColumns = '';
+            var sugs = suggestions();
+            sugBtns.forEach(function (b, i) {
+              b.textContent = sugs[i] || '';
+              b.className = i === 1 ? 'mid' : '';
+              b.disabled = !sugs[i];
+              b.style.display = '';
+            });
+          }
+          if (!text) {
+            textEl.innerHTML = '';
+            var ph = el('span', 'ph', 'Ketuk tombol di bawah…');
+            textEl.appendChild(ph);
+            textEl.appendChild(el('span', 'caret'));
+          } else {
+            textEl.textContent = text;
+            textEl.appendChild(el('span', 'caret'));
+          }
+        }
+
+        function typeChar(c) {
+          text += c;
+          paint();
+        }
+
+        sugBtns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            var w = b.textContent;
+            if (!w || w === '·') return;
+            var cur = currentWord();
+            text = text.slice(0, text.length - cur.length) + w + ' ';
+            paint();
+          });
+        });
+
+        numToggle.addEventListener('change', function () {
+          numRow = numToggle.checked;
+          render();
+        });
+        themeToggle.addEventListener('change', function () {
+          kbZone.classList.toggle('light', themeToggle.checked);
+        });
+        modShift.addEventListener('click', function () { shiftOn = !shiftOn; render(); });
+        modCtrl.addEventListener('click', function () { modCtrl.classList.toggle('on'); });
+        modFn.addEventListener('click', function () { modFn.classList.toggle('on'); });
+        sizeRange.addEventListener('input', function () {
+          document.documentElement.style.setProperty('--key-h', sizeRange.value + 'px');
+        });
+
+        render();
+        paint();
+      })();
+    </script>
+    <script>
+      // Tombol unduh selalu menunjuk ke rilis terbaru dari GitHub.
+      // HTML di atas sudah berisi fallback v1.0.37; blok ini hanya
+      // menimpanya bila API GitHub berhasil dihubungi.
+      (function () {
+        function formatSize(bytes) {
+          if (typeof bytes !== 'number' || !(bytes > 0)) return null;
+          var mb = bytes / (1024 * 1024);
+          var s = mb.toFixed(2);
+          if (s.charAt(s.length - 1) === '0') s = s.slice(0, -1);
+          return s.replace('.', ',') + ' MB';
+        }
+
+        function applyRelease(tag, asset) {
+          var version = tag || '';
+          var btns = document.querySelectorAll('.js-download');
+          Array.prototype.forEach.call(btns, function (a) {
+            a.href = asset.browser_download_url;
+            var label = a.querySelector('.dl-btn-text');
+            if (label && version) {
+              label.textContent = (a.getAttribute('data-label-prefix') || 'Unduh ') + version;
+            }
+          });
+          var intro = document.getElementById('dlIntroVersion');
+          if (intro && version) intro.textContent = version;
+          var vEl = document.getElementById('dlVersion');
+          if (vEl && version) vEl.textContent = version.replace(/^v/i, '');
+          var fEl = document.getElementById('dlFileName');
+          if (fEl && asset.name) fEl.textContent = asset.name;
+          var sEl = document.getElementById('dlSize');
+          var sizeText = formatSize(asset.size);
+          if (sEl && sizeText) sEl.textContent = sizeText;
+        }
+
+        if (!window.fetch) return;
+        fetch('https://api.github.com/repos/arbdevai/sboard/releases/latest', {
+          headers: { 'Accept': 'application/vnd.github+json' }
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            var assets = (data && data.assets) || [];
+            var apk = null;
+            for (var i = 0; i < assets.length; i++) {
+              var name = assets[i].name || '';
+              if (/\.apk$/i.test(name) && assets[i].browser_download_url) { apk = assets[i]; break; }
+            }
+            if (!apk) throw new Error('Tidak ada aset APK pada rilis terbaru');
+            applyRelease(data.tag_name, apk);
+          })
+          .catch(function () {
+            // Gagal fetch (offline / rate limit / error): fallback
+            // hardcode v1.0.37 di HTML tetap berlaku, tidak diubah.
+          });
+      })();
+    </script>
+  </body>
+</html>
