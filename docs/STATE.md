@@ -367,6 +367,11 @@
       arrayOf<Any?> eksplisit. Semua pola dicatat di entri 19.
     - **Rilis:** versionCode 10038, versionName 1.0.38, commit
       "Release v1.0.38" memicu workflow "Publish tagged release".
+      TERVERIFIKASI 2026-12-01 ~16:11 WIB: CI rilis run 46612981240
+      success (job 142522666641); release terbit
+      https://github.com/arbdevai/sboard/releases/tag/v1.0.38,
+      asset Sboard-v1.0.38.apk 5.078.825 byte (4,84 MB) — naik dari
+      ~3,2 MB v1.0.37 (+1,6 MB Firebase, sesuai estimasi PRD +1–2 MB).
     - **Masih pending (butuh browser, di luar jangkauan koordinator):**
       (1) terapkan `firebase-database-rules.json` di console (Realtime
       Database > Rules > Publish) — sampai Rules diterapkan, sync
