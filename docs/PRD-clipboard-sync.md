@@ -59,8 +59,10 @@ Komponen baru di aplikasi:
 - `data/ClipboardCrypto.kt` — AES-256-GCM, kunci per akun di Android Keystore,
   QR pairing antar perangkat (transfer kunci lokal, tidak lewat server).
 - `ui/settings/ClipboardSyncSection` — on/off, perangkat, QR, hapus cloud.
-- Dependensi: `firebase-database-ktx`, `firebase-auth-ktx`,
+- Dependensi: `firebase-database`, `firebase-auth`,
   `play-services-auth` (Google Sign-In), `firebase-appcheck-playintegrity`.
+  Catatan: artifact `-ktx` sudah dihentikan Firebase (BoM 35.2.0 tidak
+  memuatnya) — pakai artifact utama, ekstensi Kotlin ada di dalamnya.
   Catatan: menambah ukuran APK (estimasi +1–2 MB setelah R8); cek ulang
   setelah build pertama.
 

@@ -94,8 +94,8 @@ dependencies {
     // google-services.json di-inject CI dari secret GOOGLE_SERVICES_JSON,
     // tidak pernah di-commit (lihat .gitignore).
     implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.database.ktx)
-    implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.database)
+    implementation(libs.firebase.auth)
     implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.play.services.auth)
 

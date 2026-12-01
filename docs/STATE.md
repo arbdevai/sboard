@@ -229,10 +229,12 @@
       `GOOGLE_SERVICES_JSON` sudah ada (base64, sealed-box). CI decode secret
       ke `app/google-services.json` sebelum langkah Gradle pertama; gagal keras
       kalau secret belum ada. `app/google-services.json` masuk `.gitignore`.
-    - **Dependensi:** Firebase BoM 35.2.0 (database-ktx, auth-ktx,
+    - **Dependensi:** Firebase BoM 35.2.0 (database, auth,
       appcheck-playintegrity), play-services-auth 22.0.0 (Google Sign-In),
       google-services plugin 4.6.0. Versi dicek ke Google Maven metadata
-      2026-12-01 (bukan asumsi).
+      2026-12-01 (bukan asumsi). KOREKSI 2026-12-01: artifact `-ktx` sudah
+      dihentikan — BoM 35.2.0 tidak memuat `firebase-database-ktx` /
+      `firebase-auth-ktx`; pakai artifact utama (lihat entri 19).
     - **Kripto (E2E):** AES-256-GCM per clip (IV acak 12 byte), kunci ruangan
       32 byte; kunci ruangan dibagikan terenkripsi kunci publik RSA-2048
       perangkat anggota (OAEP SHA-256). Kunci privat RSA + kunci master AES
@@ -297,3 +299,26 @@
       Alternatif yang DITOLAK: mendaftarkan aplikasi debug di console (butuh
       browser + secret baru) dan mengganti test ke `testReleaseUnitTest`
       (meninggalkan varian debug rusak).
+
+  - **Entri 19 — Fix CI: BoM 35.2.0 tidak berisi artifact -ktx (2026-12-01):**
+    - **Pola gagal CI (run 46606623810 dan 46608787351, job 142508326063):**
+      langkah `Run unit tests` (`testDebugUnitTest`) gagal di
+      `:app:checkDebugAarMetadata` — `Could not find
+      com.google.firebase:firebase-database-ktx:.` dan `Could not find
+      com.google.firebase:firebase-auth-ktx:.` (versi kosong). Bukan unit
+      test yang gagal, melainkan resolusi dependensi.
+    - **Penyebab pasti (terverifikasi dari POM BoM di Google Maven):**
+      Firebase BoM 35.2.0 hanya memuat `firebase-auth` 25.0.0,
+      `firebase-database` 23.0.0, `firebase-appcheck-playintegrity` 20.1.0 —
+      TIDAK ADA `firebase-database-ktx` / `firebase-auth-ktx`. Artifact
+      `-ktx` sudah dihentikan Firebase; ekstensi Kotlin kini di artifact
+      utama (terverifikasi dari AAR: `DatabaseKt.class` di
+      `com.google.firebase.database`, `AuthKt.class` di
+      `com.google.firebase.auth`).
+    - **Perbaikan:** `libs.versions.toml` + `app/build.gradle.kts` ganti
+      `firebase-database-ktx` → `firebase-database` dan `firebase-auth-ktx`
+      → `firebase-auth` (platform BoM tetap). Kode .kt TIDAK diubah — semua
+      import Firebase non-ktx, kode memakai `getInstance()`.
+    - **Aturan permanen:** JANGAN pakai artifact Firebase `-ktx` lagi;
+      selalu cek isi POM BoM di Google Maven sebelum menambah dependensi
+      Firebase baru.
