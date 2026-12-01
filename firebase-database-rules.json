@@ -1,0 +1,64 @@
+{
+  "rules": {
+    "invites": {
+      "$code": {
+        ".read": "auth != null",
+        ".validate": "newData.hasChildren(['roomId', 'createdBy', 'expiresAt', 'used']) && newData.child('roomId').isString() && newData.child('createdBy').isString() && newData.child('expiresAt').isNumber() && newData.child('used').isBoolean()",
+        ".write": "auth != null && (root.child('rooms').child(newData.child('roomId').val()).child('owner').val() == auth.uid || root.child('rooms').child(data.child('roomId').val()).child('owner').val() == auth.uid)"
+      }
+    },
+    "rooms": {
+      "$roomId": {
+        "clips": {
+          "$clipId": {
+            ".validate": "newData.hasChildren(['cipher', 'iv', 'ts', 'device']) && newData.child('cipher').isString() && newData.child('cipher').val().length <= 140000 && newData.child('iv').isString() && newData.child('iv').val().length <= 100 && newData.child('ts').isNumber() && newData.child('device').isString() && newData.child('device').val().length <= 100"
+          },
+          ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()"
+        },
+        "invites": {
+          "$code": {
+            ".validate": "newData.hasChildren(['createdBy', 'expiresAt', 'used']) && newData.child('createdBy').isString() && newData.child('expiresAt').isNumber() && newData.child('used').isBoolean()",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('owner').val() == auth.uid"
+          },
+          ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()"
+        },
+        "joinRequests": {
+          "$uid": {
+            ".validate": "newData.hasChildren(['pubKey', 'requestedAt', 'code', 'email']) && newData.child('pubKey').isString() && newData.child('requestedAt').isNumber() && newData.child('code').isString() && newData.child('email').isString()",
+            ".write": "auth != null && (auth.uid == $uid || root.child('rooms').child($roomId).child('owner').val() == auth.uid)"
+          },
+          ".read": "auth != null && root.child('rooms').child($roomId).child('owner').val() == auth.uid"
+        },
+        "keys": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".validate": "newData.isString() && newData.val().length <= 1000",
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('owner').val() == auth.uid || (auth.uid == $uid && !newData.exists()))"
+          }
+        },
+        "members": {
+          "$uid": {
+            ".validate": "newData.hasChildren(['joinedAt', 'email', 'pubKey']) && newData.child('joinedAt').isNumber() && newData.child('email').isString() && newData.child('pubKey').isString()",
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('owner').val() == auth.uid || (auth.uid == $uid && !newData.exists()))"
+          },
+          ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()"
+        },
+        "name": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && newData.parent().child('owner').val() == auth.uid"
+        },
+        "owner": {
+          ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && !data.exists() && newData.val() == auth.uid"
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
+      }
+    }
+  }
+}

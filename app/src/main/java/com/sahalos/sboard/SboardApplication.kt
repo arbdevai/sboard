@@ -1,0 +1,28 @@
+package com.sahalos.sboard
+
+import android.app.Application
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.google.firebase.database.FirebaseDatabase
+
+/**
+ * Application Sboard (v1.0.38): inisialisasi Firebase sekali per proses.
+ *
+ * - App Check (Play Integrity): menolak traffic dari APK modifikasi.
+ *   Factory WAJIB dipasang sebelum pemakaian Firebase pertama — karena itu
+ *   di sini, bukan di Activity/Service.
+ * - Realtime Database persistence: antrean offline (copy saat offline
+ *   terkirim otomatis saat online). Juga wajib sebelum pemakaian pertama.
+ */
+class SboardApplication : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        if (FirebaseApp.getApps(this).isEmpty()) return
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            PlayIntegrityAppCheckProviderFactory.getInstance()
+        )
+        FirebaseDatabase.getInstance().setPersistenceEnabled(true)
+    }
+}

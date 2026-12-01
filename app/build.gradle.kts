@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -88,6 +89,15 @@ dependencies {
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.emoji2)
+
+    // v1.0.38: sinkronisasi clipboard multi-perangkat (Firebase Spark).
+    // google-services.json di-inject CI dari secret GOOGLE_SERVICES_JSON,
+    // tidak pernah di-commit (lihat .gitignore).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.database.ktx)
+    implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.appcheck.playintegrity)
+    implementation(libs.play.services.auth)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

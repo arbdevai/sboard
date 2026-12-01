@@ -37,6 +37,9 @@ class SboardPreferences(private val context: Context) {
         val KEY_RECENT_EMOJIS = stringPreferencesKey("recent_emojis")
         val KEY_ENABLE_NUMBER_ROW = booleanPreferencesKey("enable_number_row")
         val KEY_SAVED_EMAILS = stringPreferencesKey("saved_emails")
+        // Sinkronisasi clipboard multi-perangkat (v1.0.38).
+        val KEY_SYNC_ENABLED = booleanPreferencesKey("sync_enabled")
+        val KEY_SYNC_ACTIVE_ROOM = stringPreferencesKey("sync_active_room")
     }
 
     val bottomPaddingDp: Flow<Int> = context.dataStore.data.map { prefs ->
@@ -113,6 +116,14 @@ class SboardPreferences(private val context: Context) {
         if (raw.isEmpty()) emptyList() else raw.split("\u0001")
     }
 
+    val syncEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SYNC_ENABLED] ?: backupPrefs.getBoolean("sync_enabled", false)
+    }
+
+    val syncActiveRoomId: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SYNC_ACTIVE_ROOM] ?: backupPrefs.getString("sync_active_room", null)
+    }
+
     suspend fun setBottomPaddingDp(dp: Int) {
         backupPrefs.edit().putInt("bottom_padding_dp", dp).apply()
         context.dataStore.edit { it[KEY_BOTTOM_PADDING] = dp }
@@ -176,6 +187,21 @@ class SboardPreferences(private val context: Context) {
     suspend fun setEnableNumberRow(enabled: Boolean) {
         backupPrefs.edit().putBoolean("enable_number_row", enabled).apply()
         context.dataStore.edit { it[KEY_ENABLE_NUMBER_ROW] = enabled }
+    }
+
+    suspend fun setSyncEnabled(enabled: Boolean) {
+        backupPrefs.edit().putBoolean("sync_enabled", enabled).apply()
+        context.dataStore.edit { it[KEY_SYNC_ENABLED] = enabled }
+    }
+
+    suspend fun setSyncActiveRoom(roomId: String?) {
+        if (roomId == null) {
+            backupPrefs.edit().remove("sync_active_room").apply()
+            context.dataStore.edit { it.remove(KEY_SYNC_ACTIVE_ROOM) }
+        } else {
+            backupPrefs.edit().putString("sync_active_room", roomId).apply()
+            context.dataStore.edit { it[KEY_SYNC_ACTIVE_ROOM] = roomId }
+        }
     }
 
     suspend fun addRecentEmoji(emoji: String) {

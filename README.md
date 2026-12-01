@@ -28,6 +28,10 @@ tombol unduhnya mengambil rilis terbaru dari GitHub API secara async).
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
 - **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai.
+- **Sinkronisasi clipboard multi-perangkat** — salin di satu perangkat,
+  tempel di perangkat lain secara real-time (Firebase, teks saja, enkripsi
+  end-to-end AES-256-GCM, kedaluwarsa 1 jam). Masuk dengan Google, buat
+  ruang pribadi otomatis, undang akun lain dengan kode invite 8 karakter.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP

@@ -82,6 +82,7 @@ import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
+import com.sahalos.sboard.sync.ClipboardSyncManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,6 +92,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     preferences: SboardPreferences,
     clipboardManager: SboardClipboardManager,
+    syncManager: ClipboardSyncManager,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -759,6 +761,10 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // 5b. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
+            SectionTitle(title = "Sinkronisasi Multi-Perangkat")
+            ClipboardSyncSection(syncManager = syncManager)
 
             // 5. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
             SectionTitle(title = "Pembaruan Aplikasi")

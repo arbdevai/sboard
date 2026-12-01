@@ -1,6 +1,8 @@
 # PRD — Clipboard Multi-Perangkat Sboard (Firebase)
 
-Tanggal: 2026-12-01. Status: rencana, belum ada kode.
+Tanggal: 2026-12-01. Status: diterapkan di v1.0.38 (2026-12-01). Lihat
+`docs/STATE.md` entri 18 untuk penyimpangan dari PRD ini (QR pairing
+ditunda, batas clip 100 KB).
 Keputusan user 2026-12-01: pakai Firebase. Syarat: API tidak bocor, latensi dioptimasi.
 Tanpa kartu kredit (user tidak punya): semua harus jalan di paket gratis Spark.
 
@@ -207,8 +209,8 @@ owner = room dengan members hanya owner sendiri.
    multi-perangkat + invite (teks, E2E, expire 1 jam).
 6. v2: sync gambar/file.
 
-## 11. Keputusan yang masih butuh user
+## 11. Keputusan (semua sudah diputuskan)
 
-- ~~Scope v1~~ — DIPUTUSKAN 2026-12-01: langsung dengan invite.
+- Scope v1 — DIPUTUSKAN 2026-12-01: langsung dengan invite.
 - Akun Google untuk project Firebase: **sahal.mahfudh.id@gmail.com**
   (diputuskan user 2026-12-01).

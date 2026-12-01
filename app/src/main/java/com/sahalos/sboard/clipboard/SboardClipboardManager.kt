@@ -43,6 +43,13 @@ class SboardClipboardManager(private val context: Context) {
 
     private var lastObservedClipText: String? = null
 
+    /**
+     * Dipanggil setiap clip lokal baru tercatat (bukan dari impor cadangan).
+     * Dipakai ClipboardSyncManager untuk mengirim clip ke cloud. Null berarti
+     * sinkronisasi tidak dipasang (mis. sebelum sign-in).
+     */
+    var onLocalClip: ((String) -> Unit)? = null
+
     @Volatile
     private var historyEnabled = true
 
@@ -142,6 +149,9 @@ class SboardClipboardManager(private val context: Context) {
             if (isSensitive) return
 
             addClip(text, isPinned = false, isSensitive = isSensitive)
+            // Beri tahu SyncManager (kalau dipasang) supaya clip ini dikirim
+            // ke cloud. Clip sensitif tidak sampai ke sini (return di atas).
+            onLocalClip?.invoke(text)
         }
     }
 

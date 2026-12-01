@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
+import com.sahalos.sboard.sync.ClipboardSyncManager
 import com.sahalos.sboard.ui.settings.SettingsScreen
 import com.sahalos.sboard.ui.theme.SboardAppTheme
 
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var preferences: SboardPreferences
     private lateinit var clipboardManager: SboardClipboardManager
+    private lateinit var syncManager: ClipboardSyncManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,18 +25,26 @@ class MainActivity : ComponentActivity() {
         CrashLogManager.install(this)
         preferences = SboardPreferences(this)
         clipboardManager = SboardClipboardManager(this)
+        syncManager = ClipboardSyncManager.get(this)
+        syncManager.attachClipboardManager(clipboardManager)
+        syncManager.start()
 
         handleIncomingIntent(intent)
 
         setContent {
             SboardAppTheme {
-                SettingsScreen(preferences = preferences, clipboardManager = clipboardManager)
+                SettingsScreen(
+                    preferences = preferences,
+                    clipboardManager = clipboardManager,
+                    syncManager = syncManager
+                )
             }
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        syncManager.stop()
         clipboardManager.destroy()
     }
 

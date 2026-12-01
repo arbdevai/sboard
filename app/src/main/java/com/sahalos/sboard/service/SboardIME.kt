@@ -58,6 +58,7 @@ import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
+import com.sahalos.sboard.sync.ClipboardSyncManager
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
 import com.sahalos.sboard.model.KeyboardMode
@@ -227,6 +228,12 @@ class SboardIME : InputMethodService(),
         preferences = SboardPreferences(this)
         clipboardManager = SboardClipboardManager(this)
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+
+        // Sinkronisasi clipboard (v1.0.38): IME adalah tempat clip ditangkap,
+        // jadi SyncManager harus hidup di sini juga (singleton, refcount).
+        val syncManager = ClipboardSyncManager.get(this)
+        syncManager.attachClipboardManager(clipboardManager)
+        syncManager.start()
 
         serviceScope.launch {
             preferences.enableVibration.collect { enableVibration = it }
@@ -736,6 +743,7 @@ class SboardIME : InputMethodService(),
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         serviceScope.cancel()
+        ClipboardSyncManager.get(this).stop()
         clipboardManager.destroy()
     }
 

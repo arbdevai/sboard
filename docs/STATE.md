@@ -212,3 +212,79 @@
       auto-sleep (project pause setelah 7 hari tidak aktif, resume manual),
       dari pengalaman user sendiri. Firebase tidak punya masalah ini (RTDB
       Spark selalu nyala).
+
+18. **v1.0.38 — Sinkronisasi Clipboard Multi-Perangkat + Invite (Firebase):**
+    - File: `app/build.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`,
+      `.github/workflows/build-apk.yml`, `app/src/main/AndroidManifest.xml`,
+      `SboardApplication.kt` (baru), `sync/ClipboardCrypto.kt` (baru),
+      `sync/SyncKeyStore.kt` (baru), `sync/SyncUtils.kt` (baru),
+      `sync/ClipboardSyncManager.kt` (baru),
+      `ui/settings/ClipboardSyncSection.kt` (baru),
+      `SboardPreferences.kt`, `SboardClipboardManager.kt`, `SboardIME.kt`,
+      `MainActivity.kt`, `SettingsScreen.kt`, `firebase-database-rules.json`
+      (baru), `app/src/test/**/sync/*Test.kt` (baru), `.gitignore`, `README.md`.
+    - **Firebase (setup console selesai 2026-12-01):** project "Sboard Clipboard"
+      (`sboard-clipboard`), Spark gratis, RTDB `asia-southeast1` (locked mode),
+      Auth Google Enabled, App Check Play Integrity Registered, secret repo
+      `GOOGLE_SERVICES_JSON` sudah ada (base64, sealed-box). CI decode secret
+      ke `app/google-services.json` sebelum langkah Gradle pertama; gagal keras
+      kalau secret belum ada. `app/google-services.json` masuk `.gitignore`.
+    - **Dependensi:** Firebase BoM 35.2.0 (database-ktx, auth-ktx,
+      appcheck-playintegrity), play-services-auth 22.0.0 (Google Sign-In),
+      google-services plugin 4.6.0. Versi dicek ke Google Maven metadata
+      2026-12-01 (bukan asumsi).
+    - **Kripto (E2E):** AES-256-GCM per clip (IV acak 12 byte), kunci ruangan
+      32 byte; kunci ruangan dibagikan terenkripsi kunci publik RSA-2048
+      perangkat anggota (OAEP SHA-256). Kunci privat RSA + kunci master AES
+      di Android Keystore; kunci ruangan disimpan envelope-encrypted di
+      SharedPreferences. `ClipboardCrypto` murni JCE (java.util.Base64) supaya
+      bisa di-unit-test JVM; `SyncKeyStore` membungkus Keystore.
+    - **Alur:** Google Sign-In (id token `default_web_client_id`) → ruang
+      pribadi `personal_{uid}` dibuat otomatis (meta dulu, baru members/keys —
+      Rules mengecek owner terhadap state sebelum tulis) → kunci ruangan
+      diambil dari `keys/{uid}` atau dibuat baru. Invite: kode 8 karakter
+      (alfabet tanpa 0/O/1/I/L, 24 jam, sekali pakai) di `invites/{code}` +
+      `rooms/{id}/invites/{code}` → join request berisi pubKey → owner approve
+      → kunci ruangan dikirim terenkripsi → anggota masuk. Revoke: hapus
+      member + rotate kunci ruangan (dienkripsi ulang untuk anggota tersisa).
+      Perangkat kedua dengan akun yang sama di-auto-approve oleh perangkat
+      owner yang online (kalau tidak, perangkat kedua tidak bisa masuk ruang
+      pribadinya sendiri).
+    - **Sync:** satu `ChildEventListener` di `clips` (`limitToLast(50)`,
+      `orderByChild("ts")`), teks saja, maks ~100 KB (aturan PRD awal 10 KB
+      dinaikkan atas instruksi koordinator — Rules memvalidasi cipher
+      ≤ 140.000 karakter base64). Clip remote ditulis ke clipboard sistem
+      (riwayat lokal ikut tercatat lewat listener yang sudah ada); guard
+      `lastInjectedText` 10 detik mencegah push-balik (loop). Clip sensitif
+      tidak pernah sampai ke SyncManager (return lebih awal di
+      `SboardClipboardManager`). Expire 1 jam: prune client-side (maks 1x per
+      5 menit). Offline persistence RTDB aktif. Satu room aktif dalam satu
+      waktu (pribadi default; pindah room lewat daftar room di Pengaturan).
+    - **Rules (`firebase-database-rules.json`):** deny by default. `users/{uid}`
+      hanya uid sendiri. `rooms/$roomId` TIDAK punya `.read` di level room
+      (supaya `keys/{uid}` tidak bisa dibaca anggota lain) — client memakai
+      listener per node (members/joinRequests/owner) dan get() per node
+      (name/owner/members). `keys/{uid}` hanya dibaca uid itu sendiri, ditulis
+      owner (atau uid sendiri saat keluar). `members/{uid}` ditulis owner
+      (atau uid sendiri saat keluar/hapus). `clips` baca/tulis member +
+      validasi bentuk (cipher/iv/ts/device). `joinRequests` ditulis pemohon
+      atau owner, dibaca owner. `invites/{code}` dibaca semua user login
+      (untuk redeem), ditulis owner room. **HARUS diterapkan di console
+      (Realtime Database > Rules > Publish) sebelum fitur bisa jalan — saat
+      ini console masih locked mode, jadi sync akan permission-denied sampai
+      Rules diterapkan.** App Check enforcement untuk RTDB juga diaktifkan
+      setelah rilis (App Check > Realtime Database > Enforce).
+    - **Dibatasi / ditunda (keputusan koordinator, dicatat di sini):**
+      QR pairing perangkat sendiri (PRD §2) DITUNDA ke v1.0.39 — diganti
+      auto-approve perangkat sendiri saat perangkat owner online; tanpa itu
+      perlu kamera + pustaka QR. Batas clip 100 KB (bukan 10 KB PRD).
+    - **Test:** `ClipboardCryptoTest` (round-trip, IV acak, kunci salah,
+      tamper cipher/IV, RSA room-key round-trip + kunci salah, teks kosong &
+      100 KB) dan `SyncUtilsTest` (format kode invite, expiry, TTL clip).
+      Murni JVM, jalan di `testDebugUnitTest` CI.
+    - **Catatan integrasi:** `SboardApplication` baru (App Check Play Integrity
+      + persistence di `onCreate`, sebelum pemakaian Firebase pertama);
+      `ClipboardSyncManager` singleton + refcount start/stop dipakai
+      MainActivity dan SboardIME bersama. Debug build (`.debug`) TIDAK bisa
+      Google Sign-In (package tidak ada di `google-services.json`) — uji
+      sync hanya di APK release.
