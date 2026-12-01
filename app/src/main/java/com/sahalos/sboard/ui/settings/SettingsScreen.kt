@@ -11,7 +11,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -65,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -272,7 +275,7 @@ fun SettingsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = settingsSurface()
                 )
             )
         }
@@ -294,8 +297,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                        containerColor = settingsSurfaceVariant()
+                    ),
+                    border = settingsCardBorder()
                 ) {
                     Row(
                         modifier = Modifier
@@ -347,8 +351,9 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                        containerColor = settingsSurfaceVariant()
+                    ),
+                    border = settingsCardBorder()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -434,7 +439,9 @@ fun SettingsScreen(
             // 2. SEKSI TAMPILAN & TEMA
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -571,7 +578,9 @@ fun SettingsScreen(
             // 3. SEKSI PENGETIKAN & GESTUR
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -672,7 +681,9 @@ fun SettingsScreen(
             // 4. SEKSI PINTASAN TEKS & TEMPLATE
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -713,9 +724,10 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    settingsSurfaceVariant(),
                                     RoundedCornerShape(8.dp)
                                 )
+                                .settingsOutlineBorder(RoundedCornerShape(8.dp))
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -732,7 +744,8 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .background(settingsSurfaceVariant())
+                                        .settingsOutlineBorder(RoundedCornerShape(8.dp))
                                         .clickable {
                                             editingShortcut = item
                                             shortcutInput = item.shortcut
@@ -785,7 +798,9 @@ fun SettingsScreen(
             // 5. SEKSI PAPAN KLIP (CLIPBOARD)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -836,7 +851,9 @@ fun SettingsScreen(
             // 7. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -930,7 +947,9 @@ fun SettingsScreen(
                         is UpdateUiState.UpdateAvailable -> {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                                border = settingsCardBorder()
                             ) {
                                 Column(
                                     modifier = Modifier.padding(12.dp),
@@ -995,7 +1014,9 @@ fun SettingsScreen(
                         is UpdateUiState.Downloaded -> {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                                border = settingsCardBorder()
                             ) {
                                 Column(
                                     modifier = Modifier.padding(12.dp),
@@ -1051,7 +1072,9 @@ fun SettingsScreen(
             // 8. SEKSI CADANGAN & PULIHKAN (v1.0.35)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+                border = settingsCardBorder()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -1116,6 +1139,9 @@ fun SettingsScreen(
         if (showShortcutDialog) {
             AlertDialog(
                 onDismissRequest = { showShortcutDialog = false },
+                modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+                containerColor = settingsSurface(),
+                shape = RoundedCornerShape(28.dp),
                 title = {
                     Text(
                         text = if (editingShortcut != null) "Edit Pintasan Teks" else "Tambah Pintasan Teks",
@@ -1163,6 +1189,43 @@ fun SettingsScreen(
         }
     }
 }
+
+
+/**
+ * Palet permukaan Pengaturan (v1.0.41 bag. 1).
+ *
+ * Di tema gelap (sistem) semua permukaan Pengaturan hitam solid (#000000,
+ * sama dengan background) — pemisah hanya lewat border tipis
+ * outlineVariant. Dulu kartu memakai surface #121212 / surfaceVariant
+ * #1E1E1E (charcoal) sehingga jelas lebih terang dari background hitam
+ * dan palet terlihat tidak konsisten (laporan user 2026-12-02, screenshot
+ * Pengaturan). Di tema terang permukaan tetap seperti semula.
+ * Hanya dipakai Pengaturan — tema keyboard tidak disentuh.
+ */
+@Composable
+internal fun settingsSurface(): Color =
+    if (isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surface
+
+@Composable
+internal fun settingsSurfaceVariant(): Color =
+    if (isSystemInDarkTheme()) Color.Black else MaterialTheme.colorScheme.surfaceVariant
+
+@Composable
+internal fun settingsCardBorder(): BorderStroke? =
+    if (isSystemInDarkTheme()) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        null
+    }
+
+/** Border tipis pengganti fill untuk baris/kotak di dalam kartu (tema gelap saja). */
+@Composable
+internal fun Modifier.settingsOutlineBorder(shape: Shape): Modifier =
+    if (isSystemInDarkTheme()) {
+        border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    } else {
+        this
+    }
 
 @Composable
 private fun SectionTitle(title: String) {
@@ -1294,7 +1357,9 @@ private fun ThemePreviewCard(
 private fun SettingsCategoryList(onSelect: (SettingsCategory) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+        border = settingsCardBorder()
     ) {
         Column(
             modifier = Modifier.padding(vertical = 4.dp),

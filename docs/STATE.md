@@ -659,3 +659,25 @@
       Settings per-kategori, log terpadu, updater v1.0.39 → v1.0.40,
       tampilan Compose 1.13) — tetap di tangan user. App Check
       enforcement tetap nonaktif.
+
+  - **Entri 30 — v1.0.41 Bagian 1: palet Pengaturan hitam solid (2026-12-02):**
+    - **Keluhan user (screenshot 2026-12-02 ~02:46 WIB):** kartu Pengaturan
+      charcoal jelas lebih terang dari background hitam — palet tidak
+      konsisten. Akar: MainActivity memakai SboardAppTheme() default =
+      isSystemInDarkTheme() (BUKAN tema keyboard); DarkColorScheme surface
+      #121212 / surfaceVariant #1E1E1E vs background #000000.
+    - **Perbaikan (hanya Pengaturan, tema keyboard tidak disentuh):**
+      helper settingsSurface() / settingsSurfaceVariant() /
+      settingsCardBorder() / Modifier.settingsOutlineBorder() di
+      SettingsScreen.kt — tema gelap: semua permukaan hitam solid
+      #000000 + border 1dp outlineVariant; tema terang: tidak berubah.
+      Diterapkan ke TopAppBar, 2 kartu hero, 6 kartu kategori, kartu
+      daftar kategori, 2 kartu dalam updater, kotak/ baris pintasan
+      (surfaceVariant), dan 6 AlertDialog (container hitam + border
+      28dp supaya tetap terlihat di atas background hitam). ThemePreviewCard
+      TIDAK diubah (preview warna tema keyboard memang harus begitu).
+    - **RILIS DITAHAN:** commit "Release v1.0.41" JANGAN dibuat sebelum
+      parent konfirmasi — log HP user menunjukkan sign-in gagal
+      ApiException kode 10; parent sedang memperbaiki fingerprint SHA-1
+      di Firebase + secret GOOGLE_SERVICES_JSON. Build rilis nanti
+      otomatis memakai google-services.json baru dari secret.

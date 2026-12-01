@@ -105,7 +105,9 @@ fun ClipboardSyncSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = settingsSurface()),
+        border = settingsCardBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -444,6 +446,9 @@ fun ClipboardSyncSection(
     revokeTarget?.let { member ->
         AlertDialog(
             onDismissRequest = { revokeTarget = null },
+            modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+            containerColor = settingsSurface(),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Keluarkan ${member.email}?") },
             text = {
                 Text(
@@ -473,6 +478,9 @@ fun ClipboardSyncSection(
     approveTarget?.let { request ->
         AlertDialog(
             onDismissRequest = { approveTarget = null },
+            modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+            containerColor = settingsSurface(),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Setujui ${request.email}?") },
             text = {
                 Text(
@@ -501,6 +509,9 @@ fun ClipboardSyncSection(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
+            modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+            containerColor = settingsSurface(),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Hapus semua klip cloud?") },
             text = {
                 Text("Semua klip di room aktif yang tersimpan di cloud dihapus. Klip lokal di HP ini tidak berubah.")
@@ -526,6 +537,9 @@ fun ClipboardSyncSection(
     if (showLeaveDialog) {
         AlertDialog(
             onDismissRequest = { showLeaveDialog = false },
+            modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+            containerColor = settingsSurface(),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Keluar dari room ini?") },
             text = {
                 Text("Klip di room ini tidak lagi tersinkron ke perangkat ini.")
@@ -715,6 +729,9 @@ private fun SyncLogGroup(
     if (showAll) {
         AlertDialog(
             onDismissRequest = { showAll = false },
+            modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+            containerColor = settingsSurface(),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Log Sinkronisasi") },
             text = {
                 Column(
