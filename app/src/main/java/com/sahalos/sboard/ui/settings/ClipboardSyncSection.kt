@@ -64,7 +64,13 @@ import java.util.Locale
  * Semua teks Bahasa Indonesia, mengikuti pola kartu Pengaturan yang ada.
  */
 @Composable
-fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
+fun ClipboardSyncSection(
+    syncManager: ClipboardSyncManager,
+    // v1.0.40 bag. 3: kalau disediakan, tombol "Lihat Semua" di grup log
+    // membuka halaman Log (bukan dialog) — satu log terpadu. Null =
+    // perilaku lama (dialog).
+    onOpenLogPage: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val uiState by syncManager.uiState.collectAsStateWithLifecycle()
     val logEvents by syncManager.syncLogEvents.collectAsStateWithLifecycle()
@@ -421,7 +427,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
             // Log sinkronisasi di aplikasi (v1.0.39): riwayat event
             // bertimestamp — pengganti satu baris status yang mudah terlewat.
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SyncLogGroup(syncManager = syncManager)
+            SyncLogGroup(syncManager = syncManager, onOpenLogPage = onOpenLogPage)
 
             uiState.status?.let { status ->
                 Text(
@@ -635,7 +641,10 @@ private fun SyncConnectionHeader(uiState: SyncUiState) {
  * (waktu, arah, ukuran, hasil) — tidak pernah isi klip.
  */
 @Composable
-private fun SyncLogGroup(syncManager: ClipboardSyncManager) {
+private fun SyncLogGroup(
+    syncManager: ClipboardSyncManager,
+    onOpenLogPage: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val events by syncManager.syncLogEvents.collectAsStateWithLifecycle()
     var showAll by remember { mutableStateOf(false) }
@@ -658,7 +667,9 @@ private fun SyncLogGroup(syncManager: ClipboardSyncManager) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { showAll = true },
+                    // v1.0.40 bag. 3: kalau halaman Log tersedia, buka halaman
+                    // itu (satu log terpadu); kalau tidak, dialog lama.
+                    onClick = { if (onOpenLogPage != null) onOpenLogPage() else showAll = true },
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text("Lihat Semua", fontSize = 12.sp)
