@@ -441,3 +441,29 @@
       sinkronisasi di aplikasi + fix ensurePersonalRoom; Bagian 2 = redesain
       UI/UX Pengaturan; Bagian 3 = rilis v1.0.39. App Check enforcement
       TETAP tidak diaktifkan di rilis ini.
+
+  - **Entri 22 — v1.0.39 Bagian 1 HIJAU + Bagian 2 redesain Pengaturan (2026-12-01):**
+    - **Bagian 1 (commit 5b0b597, CI run 46615950300 success):** perbaikan
+      sign-in bisu + log sinkronisasi di aplikasi + fix ensurePersonalRoom
+      (cek room lewat `users/$uid/rooms/$roomId`, bukan `rooms/$roomId` yang
+      ditolak Rules). File: SyncLog.kt (baru), SyncUtils.signInErrorMessage,
+      ClipboardSyncManager (signingIn/signInError/lastSignInAt/lastSyncAt,
+      semua result code launcher, update signedIn deterministik, retry setup
+      room di onAuthChanged), ClipboardSyncSection (header koneksi persisten,
+      indikator "Menghubungkan...", error + "Coba lagi", grup Log
+      Sinkronisasi + dialog + Salin/Bagikan/Hapus), tes SyncLogTest +
+      SyncSignInStateTest + tambahan SyncUtilsTest.
+    - **Bagian 2 (redesain Pengaturan — pola visual tunggal):** semua kartu
+      radius 16 dp, padding 16 dp, jarak dalam kartu 12 dp; tombol 10 dp;
+      judul grup 15sp SemiBold, baris 14sp SemiBold, subjudul 12sp
+      onSurfaceVariant; nomor seksi diperbaiki (1-9); kartu tint hijau /
+      primaryContainer alpha + border hijau + tombol `#15803D` + dot warna
+      mentah + glyph "✓" + teks caps dihapus, diganti warna tema
+      (primary/tertiary/error) dan ikon `ic_check`; `SyncSwitchRow`
+      (duplikat) dihapus → pakai `SettingSwitchRow` bersama (internal);
+      judul ganda seksi sync dihapus; grup sync (Room, Anggota, Permintaan
+      Gabung, Invite, Perangkat, Log) dipisah `SyncSubHeader` 12sp Bold +
+      pembatas; aksi berbahaya dipisah pembatas dengan tombol warna error;
+      kotak pintasan/empty-state pakai surfaceVariant solid (tanpa alpha).
+      Perilaku/fitur lain di Pengaturan tidak diubah; tema terang + OLED
+      Black tetap jalan.

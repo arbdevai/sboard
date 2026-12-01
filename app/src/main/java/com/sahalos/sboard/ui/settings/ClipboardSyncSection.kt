@@ -24,12 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,11 +111,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Sinkronisasi Clipboard",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
-            )
+            // Judul seksi sudah di SectionTitle di atas kartu ini.
             Text(
                 text = "Salin di satu perangkat, tempel di perangkat lain. Teks dienkripsi " +
                     "end-to-end (AES-256-GCM), hanya teks, kedaluwarsa 1 jam.",
@@ -193,7 +190,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                     }
                 }
 
-                SyncSwitchRow(
+                SettingSwitchRow(
                     title = "Sinkronisasi Aktif",
                     subtitle = "Klip yang disalin dikirim terenkripsi ke room aktif.",
                     checked = uiState.syncEnabled,
@@ -204,11 +201,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                     // Daftar room (kalau lebih dari satu): ketuk untuk pindah.
                     if (uiState.rooms.size > 1) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Room",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp
-                            )
+                            SyncSubHeader(text = "Room")
                             uiState.rooms.forEach { room ->
                                 Row(
                                     modifier = Modifier
@@ -244,11 +237,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                     // Anggota room aktif.
                     if (uiState.members.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Anggota",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp
-                            )
+                            SyncSubHeader(text = "Anggota")
                             uiState.members.forEach { member ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -285,11 +274,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                     // Permintaan gabung (owner saja).
                     if (uiState.joinRequests.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Permintaan Gabung",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp
-                            )
+                            SyncSubHeader(text = "Permintaan Gabung")
                             uiState.joinRequests.forEach { request ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -321,6 +306,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                     }
 
                     // Buat kode invite.
+                    SyncSubHeader(text = "Invite")
                     Button(
                         onClick = { syncManager.createInvite() },
                         modifier = Modifier.fillMaxWidth(),
@@ -390,12 +376,8 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
 
                     // Perangkat terdaftar.
                     if (uiState.devices.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Perangkat Terdaftar",
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.sp
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SyncSubHeader(text = "Perangkat Terdaftar")
                             uiState.devices.forEach { device ->
                                 Text(
                                     text = device.name + " • terakhir aktif " +
@@ -407,7 +389,8 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                         }
                     }
 
-                    // Aksi berbahaya.
+                    // Aksi berbahaya — dipisah pembatas, tombol warna error.
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -415,7 +398,10 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                         OutlinedButton(
                             onClick = { showClearDialog = true },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
                         ) {
                             Text("Hapus Klip Cloud", fontSize = 12.sp)
                         }
@@ -426,7 +412,10 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                             OutlinedButton(
                                 onClick = { showLeaveDialog = true },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
                             ) {
                                 Text("Keluar Room", fontSize = 12.sp)
                             }
@@ -437,6 +426,7 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
 
             // Log sinkronisasi di aplikasi (v1.0.39): riwayat event
             // bertimestamp — pengganti satu baris status yang mudah terlewat.
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SyncLogGroup(syncManager = syncManager)
 
             uiState.status?.let { status ->
@@ -575,32 +565,18 @@ private fun formatSyncTime(timestamp: Long): String {
     return format.format(Date(timestamp))
 }
 
+/**
+ * Sub-judul grup di dalam kartu sync (v1.0.39): satu pola untuk semua grup
+ * (Room, Anggota, Permintaan Gabung, Invite, Perangkat, Log).
+ */
 @Composable
-private fun SyncSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp
-            )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+private fun SyncSubHeader(text: String) {
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /**
@@ -671,11 +647,7 @@ private fun SyncLogGroup(syncManager: ClipboardSyncManager) {
     var showAll by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "Log Sinkronisasi",
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp
-        )
+        SyncSubHeader(text = "Log Sinkronisasi")
         if (events.isEmpty()) {
             Text(
                 text = "Belum ada event. Masuk dan sinkronisasi akan tercatat di sini.",

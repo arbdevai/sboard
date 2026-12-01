@@ -8,7 +8,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -271,13 +269,13 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF22C55E))
+                                    .background(MaterialTheme.colorScheme.primary)
                             )
                             Column {
                                 Text(
                                     text = "Sboard Aktif sebagai Keyboard Utama",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -308,7 +306,10 @@ fun SettingsScreen(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -317,7 +318,13 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(if (isImeEnabled) Color(0xFFEAB308) else Color(0xFFEF4444))
+                                    .background(
+                                        if (isImeEnabled) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            MaterialTheme.colorScheme.error
+                                        }
+                                    )
                             )
                             Text(
                                 text = if (isImeEnabled) {
@@ -331,7 +338,6 @@ fun SettingsScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (isImeEnabled) {
                                 "Ketuk tombol 'Pilih Default' untuk menjadikan Sboard sebagai metode input utama."
@@ -342,7 +348,6 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -385,7 +390,7 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Theme Horizontal Selector
                     Column {
@@ -520,7 +525,7 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SettingSwitchRow(
                         title = "Navigasi Kursor Spasi (Space Glide)",
@@ -656,7 +661,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    MaterialTheme.colorScheme.surfaceVariant,
                                     RoundedCornerShape(8.dp)
                                 )
                                 .padding(12.dp),
@@ -675,7 +680,7 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable {
                                             editingShortcut = item
                                             shortcutInput = item.shortcut
@@ -730,7 +735,7 @@ fun SettingsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SettingSwitchRow(
                         title = "Riwayat Papan Klip",
@@ -762,21 +767,18 @@ fun SettingsScreen(
                 }
             }
 
-            // 5b. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
+            // 6. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
             SectionTitle(title = "Sinkronisasi Multi-Perangkat")
             ClipboardSyncSection(syncManager = syncManager)
 
-            // 5. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
+            // 7. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
             SectionTitle(title = "Pembaruan Aplikasi")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                shape = RoundedCornerShape(16.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -839,12 +841,23 @@ fun SettingsScreen(
                             )
                         }
                         is UpdateUiState.UpToDate -> {
-                            Text(
-                                text = "✓ Sboard v${state.currentVersion} sudah merupakan versi terbaru.",
-                                fontSize = 12.sp,
-                                color = Color(0xFF22C55E),
-                                fontWeight = FontWeight.Medium
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_check),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Sboard v${state.currentVersion} sudah merupakan versi terbaru.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                         is UpdateUiState.Error -> {
                             Text(
@@ -856,24 +869,22 @@ fun SettingsScreen(
                         is UpdateUiState.UpdateAvailable -> {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                )
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Text(
                                         text = "Tersedia Versi Baru: ${state.info.tagName}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = state.info.changelog.take(200),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(modifier = Modifier.height(10.dp))
                                     Button(
                                         onClick = {
                                             coroutineScope.launch {
@@ -898,7 +909,7 @@ fun SettingsScreen(
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text("Unduh Pembaruan", fontSize = 13.sp)
                                     }
@@ -906,7 +917,7 @@ fun SettingsScreen(
                             }
                         }
                         is UpdateUiState.Downloading -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -923,15 +934,11 @@ fun SettingsScreen(
                         is UpdateUiState.Downloaded -> {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color(0xFF10B981).copy(alpha = 0.15f)
-                                ),
-                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.5f))
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -941,7 +948,7 @@ fun SettingsScreen(
                                             modifier = Modifier
                                                 .size(10.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF22C55E))
+                                                .background(MaterialTheme.colorScheme.primary)
                                         )
                                         Text(
                                             text = "Paket Rilis Siap Dipasang (${state.info?.tagName ?: "v${BuildConfig.VERSION_NAME}"})",
@@ -962,14 +969,10 @@ fun SettingsScreen(
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF15803D),
-                                            contentColor = Color.White
-                                        )
+                                        shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text(
-                                            text = "PASANG SEKARANG (INSTALL)",
+                                            text = "Pasang Sekarang",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
@@ -981,7 +984,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. SEKSI CADANGAN & PULIHKAN (v1.0.35)
+            // 8. SEKSI CADANGAN & PULIHKAN (v1.0.35)
             SectionTitle(title = "Cadangan & Pulihkan")
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1025,7 +1028,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 7. SEKSI LOG CRASH (v1.0.35)
+            // 9. SEKSI LOG CRASH (v1.0.35)
             SectionTitle(title = "Log Crash")
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1180,8 +1183,14 @@ private fun SectionTitle(title: String) {
     )
 }
 
+/**
+ * Baris switch standar Pengaturan (v1.0.39): dipakai semua seksi, termasuk
+ * seksi sinkronisasi (dulu ada duplikat `SyncSwitchRow` di
+ * ClipboardSyncSection.kt). Judul 14sp SemiBold, subjudul 12sp
+ * onSurfaceVariant — satu pola untuk seluruh layar.
+ */
 @Composable
-private fun SettingSwitchRow(
+internal fun SettingSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
