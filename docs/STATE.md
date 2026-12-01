@@ -737,3 +737,28 @@
       secret diperbarui.
     - **Tidak disentuh:** sync, Firebase, Rules, App Check enforcement
       (tetap nonaktif), tema keyboard, toolchain.
+
+  - **Entri 33 — Verifikasi rilis v1.0.41 (2026-12-02):**
+    - CI rilis run 46734022824 success (commit Release e03bcb3f,
+      dibuat 2026-12-01T20:07:01Z — SETELAH secret GOOGLE_SERVICES_JSON
+      diperbarui 20:00:20Z, jadi build memakai google-services.json
+      baru).
+    - Rilis terbit: https://github.com/arbdevai/sboard/releases/tag/v1.0.41
+      (published 2026-12-01T20:12:51Z), asset `Sboard-v1.0.41.apk`
+      5.122.468 byte (~4,89 MB).
+    - APK diunduh dan diverifikasi langsung: aapt2 dump badging —
+      package com.sahalos.sboard, versionCode 10041, versionName 1.0.41,
+      compileSdk 37, targetSdk 36, minSdk 30. apksigner verify
+      --print-certs — sertifikat penandatangan SHA-1
+      30:7B:E9:A3:7F:99:8A:23:FA:D2:BE:3A:B5:EC:55:44:59:A3:1A:6E dan
+      SHA-256
+      E2:18:27:2A:9E:0F:FC:0A:D8:70:07:EA:77:57:DB:9C:CA:9D:75:86:AE:2D:DD:7A:16:53:13:0E:31:C7:25:4D
+      (CN=Android App, OU=Mobile, O=Arbdev, C=ID) — SAMA dengan
+      sertifikat benar yang kini terdaftar di Firebase. Ukuran APK
+      identik dengan v1.0.40 (5.122.468) — wajar, perubahan hanya warna
+      + hapus satu tombol; manifest + sertifikat membuktikan ini build
+      baru.
+    - Belum terverifikasi: tes di HP user (palet hitam solid di
+      Pengaturan, tidak ada tombol back di halaman kategori, sign-in
+      Google + sync 2 HP dengan google-services.json baru, updater
+      v1.0.40 → v1.0.41). App Check enforcement tetap nonaktif.
