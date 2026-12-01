@@ -358,3 +358,20 @@
       Serializable`) → beri type argument eksplisit `arrayOf<Any?>(...)`
       di 3 tempat (baris 128, 155, 228). Aturan: `arrayOf` dengan elemen
       bertipe campuran WAJIB pakai type argument eksplisit.
+
+  - **Entri 20 — v1.0.38 RILIS (2026-12-01):**
+    - **CI hijau setelah 5 run gagal:** run 46612006847 (commit ee00797)
+      conclusion success, job 142519376280. Rantai perbaikan: BoM 35.2.0
+      tanpa -ktx → Kotlin 2.4.0 (metadata firebase-auth) → play-services-auth
+      21.3.0 (GoogleSignIn dihapus di 22.0.0) → compilerOptions DSL →
+      arrayOf<Any?> eksplisit. Semua pola dicatat di entri 19.
+    - **Rilis:** versionCode 10038, versionName 1.0.38, commit
+      "Release v1.0.38" memicu workflow "Publish tagged release".
+    - **Masih pending (butuh browser, di luar jangkauan koordinator):**
+      (1) terapkan `firebase-database-rules.json` di console (Realtime
+      Database > Rules > Publish) — sampai Rules diterapkan, sync
+      permission-denied (locked mode); (2) setelah rilis terbit, aktifkan
+      App Check enforcement untuk RTDB (App Check > Realtime Database >
+      Enforce).
+    - **Belum terverifikasi:** smoke test sync 2 HP, latensi p95 <1s,
+      App Check enforcement.
