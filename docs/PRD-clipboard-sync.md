@@ -17,17 +17,22 @@ unlimited sudah ada di Sboard; fitur ini hanya menambah sinkronisasi.
 
 ## 2. Scope
 
-### v1 — Perangkat sendiri (yang dibangun dulu)
-- Satu akun Google, semua perangkat yang login akun itu ikut satu ruang clipboard.
+### v1 — Langsung dengan invite (keputusan user 2026-12-01)
+- Satu akun Google = satu ruang pribadi (semua perangkat sendiri ikut).
+- Plus ruang bersama: owner buat kode invite (8 karakter, berlaku 24 jam,
+  sekali pakai) → invitee masukin kode → muncul sebagai permintaan gabung →
+  owner approve → invitee masuk members.
+- Kunci ruangan: tiap ruang punya kunci AES sendiri. Kunci dikirim ke invitee
+  terenkripsi dengan public key invitee (dibuat di perangkatnya) — server
+  tidak pernah melihat kunci plaintext. Alternatif kunci-dari-kode DITOLAK:
+  kalau kode bocor, aksesnya permanen sampai rotate manual.
+- Revoke: owner hapus member → kunci ruangan di-rotate (kunci baru dikirim
+  ke member tersisa). Member yang dihapus tidak bisa membaca clip baru.
 - Sync teks saja (bukan gambar/file).
-- Pasang perangkat baru lewat QR (transfer kunci enkripsi secara lokal).
-- On/off per perangkat, daftar perangkat terhubung, "hapus semua clip cloud".
+- Pasang perangkat baru (akun sendiri) lewat QR (transfer kunci lokal).
+- On/off per perangkat, daftar perangkat + members, "hapus semua clip cloud".
 - Clip sensitif (password/OTP) TIDAK pernah di-sync — sama seperti sekarang
   clip sensitif tidak pernah direkam.
-
-### v2 — Invite (nanti, bukan sekarang)
-- Undang akun lain lewat kode invite; penerima accept → masuk ruang clipboard
-  bersama. Revoke kapan saja. Per ruang punya kunci sendiri.
 
 ### Bukan scope
 - Sync gambar/file, sync riwayat kamus/pengaturan (itu urusan backup, sudah ada).
@@ -79,8 +84,10 @@ Yang diterapkan:
    - Validasi: clip harus string, maks 10 KB, `timestamp` angka, `deviceId`
      string. Selain itu ditolak.
    - Node `devices/{uid}/{deviceId}` hanya ditulis perangkat itu sendiri.
-   - (v2) node `shared/{roomId}` hanya untuk uid yang terdaftar di
-     `shared/{roomId}/members`.
+   - Node `rooms/{roomId}` hanya untuk uid yang terdaftar di
+     `rooms/{roomId}/members` (owner + invitee yang sudah di-approve).
+     Join request hanya bisa ditulis pemilik uid itu sendiri; invite hanya
+     bisa dibuat owner.
 4. **App Check (Play Integrity, gratis)** — RTDB menolak request dari APK
    yang tidak lolos Play Integrity (APK modifikasi / emulator abal-abal).
 5. **Enkripsi end-to-end (AES-256-GCM)** — Firebase hanya melihat ciphertext
@@ -121,13 +128,28 @@ Yang diterapkan:
 {
   "users": {
     "{uid}": {
-      "devices": {
-        "{deviceId}": { "name": "Pixel 9 Pro XL", "lastSeen": 1730000000000 }
+      "devices": { "{deviceId}": { "name": "Pixel 9 Pro XL", "lastSeen": 0 } },
+      "rooms": { "{roomId}": true }
+    }
+  },
+  "rooms": {
+    "{roomId}": {
+      "name": "Ruang Utama",
+      "owner": "{uid}",
+      "members": { "{uid}": { "joinedAt": 0 } },
+      "invites": {
+        "{code}": { "createdBy": "{uid}", "expiresAt": 0, "used": false }
+      },
+      "joinRequests": {
+        "{uid}": { "pubKey": "<base64>", "requestedAt": 0 }
+      },
+      "keys": {
+        "{uid}": "<kunci ruangan, terenkripsi public key member>"
       },
       "clips": {
         "{clipId}": {
           "cipher": "<base64 AES-GCM>",
-          "ts": 1730000000000,
+          "ts": 0,
           "device": "{deviceId}"
         }
       }
@@ -136,7 +158,8 @@ Yang diterapkan:
 }
 ```
 
-Tidak ada plaintext clip di server. Tidak ada node lain di v1.
+Tidak ada plaintext clip di server. Tidak ada node lain di v1. Ruang pribadi
+owner = room dengan members hanya owner sendiri.
 
 ## 7. Biaya (Spark — gratis, tanpa kartu)
 
@@ -175,14 +198,16 @@ Tidak ada plaintext clip di server. Tidak ada node lain di v1.
 
 1. Setup Firebase (bagian 8) — butuh user login Google di browser.
 2. Dependensi + `google-services.json` via CI secret + build hijau.
-3. `ClipboardCrypto` + QR pairing + `ClipboardSyncManager` + Settings.
-4. Security Rules + App Check + uji 2 perangkat (ukur latensi, bagian 5).
+3. `ClipboardCrypto` (AES-GCM + keypair per perangkat + QR pairing) +
+   `ClipboardSyncManager` + invite flow (kode → join request → approve →
+   kirim kunci ruangan terenkripsi) + Settings (perangkat, members, revoke).
+4. Security Rules + App Check + uji 2 akun (owner + invitee — user punya
+   2 Gmail, bisa dipakai untuk tes) + ukur latensi (bagian 5).
 5. Rilis sebagai v1.0.38 (atau minor berikutnya) — changelog: clipboard
-   multi-perangkat (teks, E2E, expire 1 jam).
-6. v2: invite antar akun.
+   multi-perangkat + invite (teks, E2E, expire 1 jam).
+6. v2: sync gambar/file.
 
 ## 11. Keputusan yang masih butuh user
 
-- **Scope v1: (A) perangkat sendiri saja** (satu akun Google, tanpa invite —
-  direkomendasikan, paling cepat jadi) atau **(B) langsung dengan invite**?
-- Akun Google mana yang dipakai untuk project Firebase (Gmail user)?
+- ~~Scope v1~~ — DIPUTUSKAN 2026-12-01: langsung dengan invite.
+- Akun Google mana yang dipakai untuk project Firebase?
