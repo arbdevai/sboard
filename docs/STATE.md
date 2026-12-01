@@ -288,3 +288,12 @@
       MainActivity dan SboardIME bersama. Debug build (`.debug`) TIDAK bisa
       Google Sign-In (package tidak ada di `google-services.json`) — uji
       sync hanya di APK release.
+    - **Pola gagal CI (2026-12-01, run 46606623810):** langkah `Run unit tests`
+      (`testDebugUnitTest`) gagal — plugin google-services menjalankan
+      `processDebugGoogleServices` dan tidak menemukan client untuk
+      `com.sahalos.sboard.debug` ("No matching client found for package name").
+      Perbaikan: workflow membuat `app/src/debug/google-services.json` dari
+      client release (package_name + ".debug") saat CI, TIDAK di-commit.
+      Alternatif yang DITOLAK: mendaftarkan aplikasi debug di console (butuh
+      browser + secret baru) dan mengganti test ke `testReleaseUnitTest`
+      (meninggalkan varian debug rusak).

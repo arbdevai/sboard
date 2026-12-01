@@ -32,6 +32,11 @@ jobs:
       # repo GOOGLE_SERVICES_JSON (base64). Plugin google-services butuh
       # berkas ini saat konfigurasi Gradle, jadi decode sebelum langkah
       # Gradle pertama (unit test). Gagal keras kalau secret belum ada.
+      # Varian debug (applicationIdSuffix ".debug") juga butuh client yang
+      # cocok — kalau tidak, processDebugGoogleServices gagal dengan
+      # "No matching client found for package name 'com.sahalos.sboard.debug'".
+      # File debug dibuat di sini dari client release (ganti package_name),
+      # TIDAK di-commit: secret tetap satu-satunya sumber google-services.json.
       - name: Decode google-services.json (Firebase)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -41,6 +46,16 @@ jobs:
             exit 1
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+          mkdir -p app/src/debug
+          python3 - <<'EOF'
+          import json
+          data = json.load(open("app/google-services.json"))
+          for client in data.get("client", []):
+              info = client.get("client_info", {}).get("android_client_info", {})
+              info["package_name"] = info.get("package_name", "") + ".debug"
+          json.dump(data, open("app/src/debug/google-services.json", "w"), indent=2)
+          print("debug google-services.json dibuat dari client release.")
+          EOF
 
       - name: Cache Android SDK components
         uses: actions/cache@v4
