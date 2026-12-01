@@ -704,3 +704,36 @@
       Emoji picker) — bukan Pengaturan, tidak disentuh.
     - **Rilis v1.0.41 TETAP DITAHAN** sampai parent konfirmasi perbaikan
       fingerprint SHA-1 / secret GOOGLE_SERVICES_JSON selesai.
+
+  - **Entri 32 — v1.0.41 Bagian 2 HIJAU + RILIS v1.0.41 (2026-12-02):**
+    - **Bagian 2 HIJAU:** run 46732764246 success (commit a7a9927).
+      Tombol back in-app dihapus dari halaman kategori Pengaturan;
+      kembali hanya lewat back sistem (BackHandler).
+    - **Rilis v1.0.41:** versionName 1.0.41, versionCode 10041. Isi:
+      Bagian 1 palet Pengaturan hitam solid + border tipis (tema gelap),
+      Bagian 2 hapus tombol back in-app. Fallback versi landing page
+      (docs/index.html) diperbarui v1.0.40 → v1.0.41.
+    - **KOREKSI SERTIFIKAT RILIS (parent, terverifikasi 2026-12-02
+      ~03:00 WIB, dari signing block APK v1.0.37–v1.0.40 langsung):**
+      sertifikat yang benar menandatangani APK rilis adalah SHA-1
+      30:7B:E9:A3:7F:99:8A:23:FA:D2:BE:3A:B5:EC:55:44:59:A3:1A:6E dan
+      SHA-256
+      E2:18:27:2A:9E:0F:FC:0A:D8:70:07:EA:77:57:DB:9C:CA:9D:75:86:AE:2D:DD:7A:16:53:13:0E:31:C7:25:4D
+      (subject C=ID, O=Arbdev, OU=Mobile, CN=Android App, valid dari
+      2026-11-05). Fingerprint yang selama ini tercatat (SHA-1
+      2E:5A:EF:F9:93:B1:3D:F7:3D:E1:83:F5:25:6A:FC:8B:98:67:61:80,
+      SHA-256
+      A0:E9:9A:CB:D3:8A:8C:21:71:E1:D3:AE:8F:4D:77:3D:36:AD:B4:85:66:1B:59:DA:77:AC:73:C7:45:6C:77:B0)
+      adalah keystore LAIN yang salah catat — JANGAN lagi dipakai sebagai
+      referensi sertifikat rilis. Itulah akar sign-in gagal ApiException
+      kode 10 di v1.0.40: fingerprint benar tidak terdaftar di Firebase.
+      Perbaikan parent: fingerprint benar ditambahkan ke Firebase Android
+      app com.sahalos.sboard (total 4 fingerprint, yang lama tidak
+      dihapus); google-services.json baru (1730 byte, 2 Android OAuth
+      client: cert_hash 307be9... + 2e5aef...) diunduh dan secret repo
+      GOOGLE_SERVICES_JSON diperbarui (verified via GET metadata,
+      updated_at 2026-12-01T20:00:20Z). Build rilis v1.0.41 memakai json
+      baru ini (CI decode dari secret). Tahan rilis dicabut setelah
+      secret diperbarui.
+    - **Tidak disentuh:** sync, Firebase, Rules, App Check enforcement
+      (tetap nonaktif), tema keyboard, toolchain.

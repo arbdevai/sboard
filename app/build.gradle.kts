@@ -19,8 +19,8 @@ android {
         applicationId = "com.sahalos.sboard"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10040
-        versionName = "1.0.40"
+        versionCode = 10041
+        versionName = "1.0.41"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
