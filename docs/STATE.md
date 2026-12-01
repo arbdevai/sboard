@@ -609,3 +609,22 @@
       file. Tes persistensi round-trip + clear di SyncLogTest.
     - **Jangan:** App Check enforcement tetap nonaktif; sync/Firebase/
       Rules tidak disentuh.
+
+  - **Entri 27 — v1.0.40 Bagian 3 HIJAU + Bagian 4 bump BOM Compose (2026-12-01):**
+    - **Bagian 3 HIJAU:** run 46625441079 success (head 06230e79).
+      Commit pertama Bag 3 (d280ea98) sempat gagal CI: `compileDebugKotlin`
+      — `SettingsScreen.kt:830 No parameter with name 'onOpenLogPage'`.
+      Penyebab: `ClipboardSyncSection.kt` (yang membawa parameter
+      onOpenLogPage) tidak masuk daftar paths saat push Bag 3, jadi remote
+      tidak punya parameternya. Perbaikan: commit 06230e79 hanya berisi
+      file itu; CI langsung hijau. Pelajaran: daftar paths push HARUS
+      mencakup SEMUA file yang diubah di bagian itu — cek `git status`
+      sebelum push, jangan andalkan ingatan.
+    - **Bagian 4 (bump BOM):** `compose-bom` 2025.09.00 → 2026.11.01,
+      terverifikasi latest/release di Google Maven (maven-metadata.xml,
+      POM HTTP 200). Toolchain sudah siap dari Bagian 1 (AGP 9.1.1,
+      Gradle 9.3.1, compileSdk 37.1, Kotlin 2.4.0 — runtime Compose 1.13
+      dibangun terhadap kotlin-stdlib 2.2.20, jadi 2.4.0 cukup; tidak ada
+      bump Kotlin). Risiko breaking API rendah: kode UI tidak memakai
+      Material 2, ConstraintLayout, TextFieldValue/BasicTextField, atau
+      rememberRipple.
