@@ -681,3 +681,11 @@
       ApiException kode 10; parent sedang memperbaiki fingerprint SHA-1
       di Firebase + secret GOOGLE_SERVICES_JSON. Build rilis nanti
       otomatis memakai google-services.json baru dari secret.
+    - **CI Bagian 1 sempat MERAH (run 46730835956):** compileDebugKotlin —
+      `ClipboardSyncSection.kt:109 Unresolved reference 'CardDefaults'`.
+      File itu memakai CardDefaults.cardColors() baru tapi tidak
+      mengimpornya (import hanya ada di SettingsScreen.kt).
+      Perbaikan: tambah `import androidx.compose.material3.CardDefaults`.
+      Pelajaran: verify_kotlin_syntax.py TIDAK menangkap unresolved
+      reference — kalau memakai simbol Material3 baru di file lain, cek
+      import-nya manual (grep pemakaian vs import di file yang sama).
