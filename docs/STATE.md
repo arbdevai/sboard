@@ -208,3 +208,7 @@
     - Menunggu keputusan user: scope v1 (A) perangkat sendiri saja
       (direkomendasikan) atau (B) langsung dengan invite; dan akun Google
       mana untuk project Firebase.
+    - Koreksi 2026-12-01: Supabase DITOLAK sebagai alternatif — paket gratis
+      auto-sleep (project pause setelah 7 hari tidak aktif, resume manual),
+      dari pengalaman user sendiri. Firebase tidak punya masalah ini (RTDB
+      Spark selalu nyala).

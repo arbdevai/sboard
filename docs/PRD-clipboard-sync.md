@@ -164,7 +164,10 @@ Tidak ada plaintext clip di server. Tidak ada node lain di v1.
 - Wajib akun Google yang sama di semua perangkat (v1).
 - Clip teks saja. Gambar/file butuh Storage (tetap gratis 5 GB, tapi v2).
 - Firebase bisa berubah kebijakan free tier — mitigasi: data model sederhana,
-  pindah ke Supabase/DevBox self-host tetap mungkin tanpa ubah enkripsi.
+  pindah ke DevBox self-host tetap mungkin tanpa ubah enkripsi.
+  **Supabase DITOLAK sebagai alternatif** (pengalaman user 2026-12-01): paket
+  gratis auto-sleep — project pause setelah 7 hari tidak aktif dan harus
+  di-resume manual. Tidak cocok untuk sync yang harus selalu nyala.
 - Risiko utama bukan teknis: clip adalah data paling sensitif di HP. Karena
   itu enkripsi + expire + no-log di atas bukan fitur tambahan — itu syarat.
 
