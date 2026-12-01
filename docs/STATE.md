@@ -521,3 +521,13 @@
       + perbaikan breaking change API Compose; Bagian 3 = rilis v1.0.40.
       JANGAN sentuh: sync, Firebase, Rules, App Check enforcement (tetap
       nonaktif), tema.
+
+  - **Entri 24b — v1.0.40 Bagian 1 PERBAIKAN Gradle (2026-12-01):**
+    - Run 46621377507 (commit 9824388) GAGAL di langkah unit test dengan
+      penyebab pasti dari log: `Minimum supported Gradle version is 9.3.1.
+      Current version is 9.1.0.` (plugin com.android.application 9.1.1
+      menolak Gradle 9.1.0). Asumsi awal "AGP 9.1.x butuh Gradle 9.1.x"
+      SALAH — AGP 9.1.1 menuntut Gradle 9.3.1 minimum. Perbaikan: wrapper
+      9.1.0 → 9.3.1 (distribusi terverifikasi HTTP 200). Aturan: jangan
+      asumsikan pasangan AGP-Gradle dari nomor minor; baca pesan error
+      minimum-version dari AGP itu sendiri.
