@@ -380,3 +380,64 @@
       Enforce).
     - **Belum terverifikasi:** smoke test sync 2 HP, latensi p95 <1s,
       App Check enforcement.
+
+  - **Entri 21 — v1.0.39 DIAGNOSIS sign-in bisu + Settings berantakan (2026-12-01, sebelum perbaikan):**
+    - **Laporan user (16:17 WIB, setelah instal v1.0.38):** (1) UI/UX Pengaturan
+      berantakan, minta di-redesain; (2) setelah pilih akun Gmail di sign-in,
+      APK tidak merespons sama sekali — tidak tahu sudah terhubung atau belum,
+      log tidak menampilkan apa-apa.
+    - **(a) TERBUKTI — ClipboardSyncSection.kt:72-80:** callback launcher
+      HANYA menangani `resultCode == Activity.RESULT_OK`. CANCELED / error /
+      data null → tidak ada status, toast, atau log sama sekali. Juga
+      `getSignInIntent() == null` → UI diam (baris ~95, `if (intent != null)`
+      tanpa else). Ini jalur bisu utama kalau pemilih akun dibatalkan/gagal.
+    - **(b) TERBUKTI — ClipboardSyncManager.kt handleSignInResult:** `busy`
+      TIDAK PERNAH di-set selama round-trip Google → Firebase; tidak ada
+      indikator loading saat sign-in.
+    - **(c) TERBUKTI — sukses hanya via AuthStateListener:** handleSignInResult
+      sukses hanya memanggil `postDone(onDone, true)` + Toast; `signedIn` /
+      `email` di uiState hanya di-update `onAuthChanged`. Kalau rantai setelah
+      listener macet, UI tetap menampilkan tombol "Masuk dengan Google".
+    - **(f) PENYEBAB UTAMA BARU (terverifikasi dari kode + Rules yang
+      ter-deploy) — ClipboardSyncManager.kt ensurePersonalRoom:** pengecekan
+      keberadaan room memakai `.get()` pada `rooms/$roomId`. Rules yang
+      ter-deploy (`firebase-database-rules.json`) TIDAK memberi `.read` di
+      level `rooms/$roomId` (hanya per-node di bawahnya, dan semuanya
+      mensyaratkan keanggotaan) → untuk ruang pribadi yang BARU (user belum
+      anggota) read itu SELALU PERMISSION_DENIED → `createPersonalRoom` tidak
+      pernah jalan → room/kunci tidak pernah dibuat → sinkronisasi tidak
+      pernah aktif. Satu-satunya jejak: satu baris status kecil
+      "Gagal memuat ruang sync: ..." yang mudah terlewat. Perbaikan: cek
+      keberadaan room lewat `users/$uid/rooms/$roomId` (node milik sendiri,
+      boleh dibaca) — ada → `fetchOwnRoomKey`, tidak ada →
+      `createPersonalRoom`. Read lain di path sign-in sudah diperiksa dan
+      AMAN: `invites/$code` (.read: auth != null), `keys/$uid` (self),
+      `users/$uid/...` (self), `rooms/$roomId/{name,owner,members}` (member).
+    - **(g) TERBUKTI — onAuthChanged cabang uid-sama tidak pernah retry:**
+      kalau `ensurePersonalRoom` pernah gagal sekali, pemanggilan berikutnya
+      dengan uid yang sama langsung return tanpa mencoba lagi.
+    - **(d) TERBUKTI — satu-satunya "log" adalah satu baris `uiState.status`**
+      di bawah kartu sync (ClipboardSyncSection.kt ~505): mudah terlewat,
+      hilang saat di-tap, tanpa riwayat.
+    - **(e) default_web_client_id:** CI men-decode secret ke
+      `app/google-services.json` (workflow build-apk.yml baris 40-56) dan
+      file 2 KB terbaru punya OAuth client web (type 3) → resource
+      diperkirakan ter-generate; tidak bisa diverifikasi tanpa build — karena
+      itu ditambah pengecekan kosong eksplisit + log saat runtime. Kode
+      ApiException dipetakan ke pesan Bahasa Indonesia
+      (`SyncUtils.signInErrorMessage`: 10 = konfigurasi/SHA-1, 12501 =
+      dibatalkan, 12500 = gagal, 7 = tidak ada koneksi, 8 = Play Services).
+    - **Audit Settings (SettingsScreen.kt 1285 baris + ClipboardSyncSection.kt
+      550 baris):** nomor seksi di komentar salah (5, 5b, 5, 6, 7); padding
+      kartu 16 vs 18 dp; jarak dalam kartu 12/14/16 dp campur; radius tombol
+      8/10 dp campur; ukuran judul 13/14/15 sp tanpa sistem; seksi Pembaruan
+      memakai kartu bersarang + tint hijau (`#10B981` alpha, tombol
+      `#15803D`) + dot warna mentah + glyph "✓" + teks caps "PASANG SEKARANG
+      (INSTALL)"; `SyncSwitchRow` duplikat dari `SettingSwitchRow`; seksi
+      sync judul ganda (SectionTitle + judul kartu) dan satu tumpukan
+      550 baris tanpa pengelompokan.
+    - **Rencana v1.0.39 (per bagian, commit + push + CI tiap bagian —
+      aturan AGENTS.md 2026-12-01):** Bagian 1 = perbaikan sign-in + log
+      sinkronisasi di aplikasi + fix ensurePersonalRoom; Bagian 2 = redesain
+      UI/UX Pengaturan; Bagian 3 = rilis v1.0.39. App Check enforcement
+      TETAP tidak diaktifkan di rilis ini.

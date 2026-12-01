@@ -4,11 +4,14 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,14 +38,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.sahalos.sboard.sync.ClipboardSyncManager
 import com.sahalos.sboard.sync.SyncJoinRequestInfo
+import com.sahalos.sboard.sync.SyncLog
 import com.sahalos.sboard.sync.SyncMemberInfo
+import com.sahalos.sboard.sync.SyncUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,6 +67,7 @@ import java.util.Locale
 fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
     val context = LocalContext.current
     val uiState by syncManager.uiState.collectAsStateWithLifecycle()
+    val logEvents by syncManager.syncLogEvents.collectAsStateWithLifecycle()
 
     var inviteInput by remember { mutableStateOf("") }
     var revokeTarget by remember { mutableStateOf<SyncMemberInfo?>(null) }
@@ -68,13 +78,28 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
     val signInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            syncManager.handleSignInResult(result.data) { success ->
-                if (success) {
-                    Toast.makeText(context, "Masuk berhasil.", Toast.LENGTH_SHORT).show()
+        // v1.0.39: SEMUA result code ditangani — dulu hanya RESULT_OK,
+        // sisanya bisu total (penyebab utama laporan "tidak merespons").
+        when (result.resultCode) {
+            Activity.RESULT_OK -> {
+                syncManager.handleSignInResult(result.data) { success ->
+                    if (success) {
+                        Toast.makeText(context, "Masuk berhasil.", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
+            Activity.RESULT_CANCELED -> syncManager.onSignInCancelled()
+            else -> syncManager.onSignInFailed(
+                "Sign-in gagal (kode hasil ${result.resultCode})."
+            )
         }
+    }
+
+    fun launchSignIn() {
+        val intent = syncManager.getSignInIntent()
+        if (intent != null) signInLauncher.launch(intent)
+        // intent null → manager sudah men-set status + log (web client id
+        // kosong / gagal membuat intent), UI menampilkannya di bawah.
     }
 
     Card(
@@ -97,16 +122,46 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (uiState.busy) {
+            // Status koneksi PERSISTEN (v1.0.39): selalu terlihat di atas
+            // seksi, jadi user tahu sudah terhubung atau belum.
+            SyncConnectionHeader(uiState = uiState)
+
+            if (uiState.signingIn) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(
+                        text = "Menghubungkan ke Google...",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else if (uiState.busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            uiState.signInError?.let { error ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = error,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            syncManager.clearSignInError()
+                            launchSignIn()
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Coba lagi", fontSize = 12.sp)
+                    }
+                }
             }
 
             if (!uiState.signedIn) {
                 Button(
-                    onClick = {
-                        val intent = syncManager.getSignInIntent()
-                        if (intent != null) signInLauncher.launch(intent)
-                    },
+                    onClick = { launchSignIn() },
+                    enabled = !uiState.signingIn,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -380,16 +435,15 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
                 }
             }
 
+            // Log sinkronisasi di aplikasi (v1.0.39): riwayat event
+            // bertimestamp — pengganti satu baris status yang mudah terlewat.
+            SyncLogGroup(syncManager = syncManager)
+
             uiState.status?.let { status ->
                 Text(
                     text = status,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Ketuk untuk menutup pesan.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable { syncManager.clearStatus() }
                 )
             }
@@ -546,5 +600,165 @@ private fun SyncSwitchRow(
             )
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/**
+ * Header status koneksi yang PERSISTEN di atas seksi sync (v1.0.39):
+ * "Terhubung sebagai <email>" + room aktif + terakhir masuk/sinkron,
+ * atau "Belum terhubung" kalau belum masuk.
+ */
+@Composable
+private fun SyncConnectionHeader(uiState: SyncUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (uiState.signedIn) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                Text(
+                    text = "Terhubung sebagai ${uiState.email ?: "-"}",
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp
+                )
+            }
+            val activeRoom = uiState.rooms.firstOrNull { room ->
+                room.roomId == uiState.activeRoomId
+            }
+            Text(
+                text = "Room aktif: ${activeRoom?.name ?: "-"} • " +
+                    "Terakhir masuk: ${formatSyncTime(uiState.lastSignInAt)} • " +
+                    "Terakhir sinkron: ${formatSyncTime(uiState.lastSyncAt)}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                Text(
+                    text = "Belum terhubung",
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Log sinkronisasi di aplikasi (v1.0.39): 3 event terakhir inline +
+ * dialog daftar lengkap dengan Salin / Bagikan / Hapus. Hanya metadata
+ * (waktu, arah, ukuran, hasil) — tidak pernah isi klip.
+ */
+@Composable
+private fun SyncLogGroup(syncManager: ClipboardSyncManager) {
+    val context = LocalContext.current
+    val events by syncManager.syncLogEvents.collectAsStateWithLifecycle()
+    var showAll by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "Log Sinkronisasi",
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp
+        )
+        if (events.isEmpty()) {
+            Text(
+                text = "Belum ada event. Masuk dan sinkronisasi akan tercatat di sini.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            events.takeLast(3).reversed().forEach { event ->
+                Text(
+                    text = "[${SyncLog.formatTime(event.timestamp)}] ${event.tag}: ${event.message}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { showAll = true },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Lihat Semua", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                            as? ClipboardManager
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText("Log Sinkronisasi Sboard", SyncLog.shareText())
+                        )
+                        Toast.makeText(context, "Log disalin.", Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Salin", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Log Sinkronisasi Sboard")
+                            putExtra(Intent.EXTRA_TEXT, SyncLog.shareText())
+                        }
+                        context.startActivity(
+                            Intent.createChooser(shareIntent, "Bagikan Log Sinkronisasi")
+                        )
+                    },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Bagikan", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = { syncManager.clearSyncLog() },
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Hapus", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
+    if (showAll) {
+        AlertDialog(
+            onDismissRequest = { showAll = false },
+            title = { Text("Log Sinkronisasi") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    events.reversed().forEach { event ->
+                        Text(
+                            text = "[${SyncLog.formatTime(event.timestamp)}] " +
+                                "${event.tag}: ${event.message}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showAll = false }) {
+                    Text("Tutup")
+                }
+            }
+        )
     }
 }

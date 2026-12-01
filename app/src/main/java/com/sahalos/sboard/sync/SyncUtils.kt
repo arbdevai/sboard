@@ -54,4 +54,29 @@ object SyncUtils {
     fun isClipExpired(timestamp: Long, now: Long = System.currentTimeMillis()): Boolean {
         return now - timestamp > CLIP_TTL_MS
     }
+
+    /**
+     * Pesan sign-in Google yang bisa dibaca user dari kode status ApiException
+     * (v1.0.39 — sebelumnya pesan mentah ditelan / hanya muncul sebagai satu
+     * baris status). Kode: 10 = konfigurasi (SHA-1 / OAuth client),
+     * 12500 = sign-in gagal, 12501 = dibatalkan user, 12502 = sedang berjalan,
+     * 7 = tidak ada koneksi, 8 = Play Services bermasalah.
+     */
+    fun signInErrorMessage(statusCode: Int, detail: String?): String {
+        return when (statusCode) {
+            10 -> "Sign-in Google gagal (kode 10): konfigurasi tidak cocok. " +
+                "Periksa SHA-1 dan OAuth client di Firebase."
+            12501 -> "Sign-in dibatalkan."
+            12500 -> "Google Sign-In gagal (kode 12500). Coba lagi."
+            12502 -> "Sign-in sedang berjalan. Tunggu sebentar lalu coba lagi."
+            7 -> "Tidak ada koneksi internet (kode 7)."
+            8 -> "Layanan Google Play bermasalah (kode 8). Coba lagi."
+            15 -> "Sign-in kehabisan waktu (kode 15). Coba lagi."
+            else -> if (detail.isNullOrBlank()) {
+                "Sign-in gagal (kode $statusCode)."
+            } else {
+                "Sign-in gagal: $detail (kode $statusCode)."
+            }
+        }
+    }
 }

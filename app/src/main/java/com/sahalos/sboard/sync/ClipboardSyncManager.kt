@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.util.Log
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -83,8 +84,39 @@ data class SyncUiState(
     val inviteCode: String? = null,
     val inviteExpiresAt: Long = 0,
     val busy: Boolean = false,
-    val status: String? = null
+    val status: String? = null,
+    /** Sign-in Google sedang berjalan (dipakai indikator "Menghubungkan..."). */
+    val signingIn: Boolean = false,
+    /** Pesan error sign-in terakhir yang bisa dibaca user (null kalau tidak ada). */
+    val signInError: String? = null,
+    /** Waktu sign-in sukses terakhir (ms epoch, 0 kalau belum pernah). */
+    val lastSignInAt: Long = 0,
+    /** Waktu klip terakhir terkirim/diterima (ms epoch, 0 kalau belum ada). */
+    val lastSyncAt: Long = 0
 )
+
+/** Transisi state sign-in yang murni (v1.0.39 — bisa di-unit-test). */
+internal fun SyncUiState.withSignInStarted(): SyncUiState {
+    return copy(signingIn = true, signInError = null)
+}
+
+internal fun SyncUiState.withSignInSuccess(email: String, now: Long): SyncUiState {
+    return copy(
+        signingIn = false,
+        signedIn = true,
+        email = email,
+        lastSignInAt = now,
+        signInError = null
+    )
+}
+
+internal fun SyncUiState.withSignInError(message: String): SyncUiState {
+    return copy(signingIn = false, signInError = message)
+}
+
+internal fun SyncUiState.withSignedOut(syncEnabled: Boolean): SyncUiState {
+    return SyncUiState(syncEnabled = syncEnabled)
+}
 
 /**
  * Orkestrator sinkronisasi clipboard multi-perangkat (v1.0.38).
@@ -227,42 +259,95 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
     fun getSignInIntent(): Intent? {
         return try {
             val webClientId = appContext.getString(R.string.default_web_client_id)
+            if (webClientId.isBlank()) {
+                val message = "Sign-in Google tidak tersedia: web client id kosong di build ini."
+                setStatus(message)
+                return null
+            }
+            SyncLog.log("Masuk", "Memulai sign-in Google...")
             val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(webClientId)
                 .requestEmail()
                 .build()
             GoogleSignIn.getClient(appContext, options).signInIntent
         } catch (e: Exception) {
-            Log.e(TAG, "Gagal membuat intent sign-in: ${e.message}")
+            val message = "Gagal membuat intent sign-in: ${e.message}"
+            Log.e(TAG, message)
+            SyncLog.log("Masuk", message)
             setStatus("Sign-in Google tidak tersedia di build ini.")
             null
         }
     }
 
-    /** Dipanggil dari Settings dengan data hasil sign-in. */
+    /**
+     * Dipanggil dari Settings dengan data hasil sign-in.
+     * v1.0.39: SEMUA jalur memberi umpan balik — tidak ada lagi jalur bisu.
+     * `signingIn` di-set selama proses, `signedIn`/`email` di-update langsung
+     * begitu kredensial Firebase sukses (tidak hanya mengandalkan
+     * AuthStateListener), dan error dipetakan ke pesan yang bisa dibaca.
+     */
     fun handleSignInResult(data: Intent?, onDone: (Boolean) -> Unit) {
+        _uiState.update { state -> state.withSignInStarted() }
+        if (data == null) {
+            val message = "Sign-in gagal: tidak ada data hasil dari Google."
+            _uiState.update { state -> state.withSignInError(message) }
+            setStatus(message)
+            postDone(onDone, false)
+            return
+        }
         scope.launch {
             try {
                 val account = GoogleSignIn.getSignedInAccountFromIntent(data)
-                    .getResult(com.google.android.gms.common.api.ApiException::class.java)
+                    .getResult(ApiException::class.java)
                 val idToken = account.idToken
                 if (idToken == null) {
-                    setStatus("Sign-in gagal: tidak ada id token.")
+                    val message = "Sign-in gagal: Google tidak memberikan id token."
+                    _uiState.update { state -> state.withSignInError(message) }
+                    setStatus(message)
                     postDone(onDone, false)
                     return@launch
                 }
+                val email = account.email ?: ""
                 val credential = GoogleAuthProvider.getCredential(idToken, null)
                 auth.signInWithCredential(credential)
-                    .addOnSuccessListener { postDone(onDone, true) }
+                    .addOnSuccessListener {
+                        _uiState.update { state ->
+                            state.withSignInSuccess(email, System.currentTimeMillis())
+                        }
+                        setStatus("Masuk berhasil sebagai $email.")
+                        postDone(onDone, true)
+                    }
                     .addOnFailureListener { e ->
-                        setStatus("Sign-in Firebase gagal: ${e.message}")
+                        val message = "Sign-in Firebase gagal: ${e.message}"
+                        _uiState.update { state -> state.withSignInError(message) }
+                        setStatus(message)
                         postDone(onDone, false)
                     }
+            } catch (e: ApiException) {
+                val message = SyncUtils.signInErrorMessage(e.statusCode, e.message)
+                _uiState.update { state -> state.withSignInError(message) }
+                setStatus(message)
+                postDone(onDone, false)
             } catch (e: Exception) {
-                setStatus("Sign-in Google gagal: ${e.message}")
+                val message = "Sign-in Google gagal: ${e.message}"
+                _uiState.update { state -> state.withSignInError(message) }
+                setStatus(message)
                 postDone(onDone, false)
             }
         }
+    }
+
+    /** Pemilih akun Google dibatalkan user (RESULT_CANCELED) — dulu jalur bisu. */
+    fun onSignInCancelled() {
+        val message = "Sign-in dibatalkan."
+        _uiState.update { state -> state.withSignInError(message) }
+        setStatus(message)
+    }
+
+    /** Hasil sign-in bukan OK dan bukan CANCELED — dulu jalur bisu. */
+    fun onSignInFailed(message: String) {
+        _uiState.update { state -> state.withSignInError(message) }
+        setStatus(message)
     }
 
     /** Callback sign-in selalu di main thread (aman untuk Toast/UI). */
@@ -289,9 +374,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         roomKey = null
         activeRoomId = null
         pendingJoinRoomId = null
-        _uiState.update { state ->
-            SyncUiState(syncEnabled = syncEnabled)
-        }
+        SyncLog.log("Masuk", "Keluar dari sinkronisasi.")
+        _uiState.update { state -> state.withSignedOut(syncEnabled) }
         setStatus("Keluar dari sinkronisasi. Klip lokal tidak berubah.")
     }
 
@@ -303,6 +387,18 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         _uiState.update { state -> state.copy(status = null) }
     }
 
+    fun clearSignInError() {
+        _uiState.update { state -> state.copy(signInError = null) }
+    }
+
+    /** Riwayat log sinkronisasi untuk UI Pengaturan. */
+    val syncLogEvents = SyncLog.events
+
+    /** Hapus riwayat log sinkronisasi di aplikasi. */
+    fun clearSyncLog() {
+        SyncLog.clear()
+    }
+
     // ---- Auth & room ----
 
     private fun onAuthChanged(user: FirebaseUser?) {
@@ -310,6 +406,12 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         if (newUid == uid) {
             _uiState.update { state ->
                 state.copy(signedIn = newUid != null, email = user?.email)
+            }
+            // v1.0.39: kalau setup room pernah gagal (mis. permission denied
+            // di v1.0.38), coba lagi di sini — dulu cabang ini langsung return
+            // tanpa retry, jadi room tidak pernah terbentuk.
+            if (newUid != null && roomKey == null && activeRoomId == null) {
+                scope.launch { ensurePersonalRoom(newUid) }
             }
             applySyncState()
             return
@@ -320,9 +422,11 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         activeRoomId = null
         pendingJoinRoomId = null
         if (newUid == null) {
-            _uiState.update { SyncUiState(syncEnabled = syncEnabled) }
+            SyncLog.log("Masuk", "Auth berubah: keluar.")
+            _uiState.update { state -> state.withSignedOut(syncEnabled) }
             return
         }
+        SyncLog.log("Masuk", "Auth berubah: masuk sebagai ${user.email}.")
         _uiState.update { state -> state.copy(signedIn = true, email = user.email) }
         registerDevice(newUid)
         scope.launch { ensurePersonalRoom(newUid) }
@@ -351,25 +455,36 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
      * Pastikan ruang pribadi ada di server dan kunci lokalnya tersedia.
      * Setelah itu aktifkan room yang tersimpan di preferensi (atau ruang
      * pribadi kalau belum ada pilihan).
+     *
+     * v1.0.39: keberadaan room dicek lewat `users/$uid/rooms/$roomId`
+     * (node milik sendiri, boleh dibaca). Dulu dicek lewat
+     * `rooms/$roomId.get()` — Rules tidak memberi `.read` di level room,
+     * jadi read itu SELALU permission-denied untuk room baru dan
+     * `createPersonalRoom` tidak pernah jalan (penyebab utama sign-in bisu
+     * di v1.0.38).
      */
     private fun ensurePersonalRoom(userUid: String) {
         val roomId = SyncUtils.personalRoomId(userUid)
         val localKey = keyStore.getRoomKey(roomId)
         if (localKey != null) {
             roomKey = localKey
+            SyncLog.log("Room", "Kunci ruang pribadi ditemukan di perangkat.")
             scope.launch { activateStoredOrPersonal(userUid) }
             return
         }
-        database.getReference("rooms").child(roomId).get()
+        database.getReference("users").child(userUid).child("rooms").child(roomId).get()
             .addOnSuccessListener { snapshot ->
                 if (!snapshot.exists()) {
+                    SyncLog.log("Room", "Ruang pribadi belum ada, membuat baru...")
                     createPersonalRoom(userUid, roomId)
                 } else {
+                    SyncLog.log("Room", "Ruang pribadi ditemukan, memuat kunci...")
                     fetchOwnRoomKey(userUid, roomId)
                 }
             }
             .addOnFailureListener { e ->
-                setStatus("Gagal memuat ruang sync: ${e.message}")
+                val message = "Gagal memuat ruang sync: ${e.message}"
+                setStatus(message)
             }
     }
 
@@ -417,6 +532,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     .addOnSuccessListener {
                         keyStore.storeRoomKey(roomId, key)
                         roomKey = key
+                        SyncLog.log("Room", "Ruang sync dibuat, kunci tersimpan di perangkat.")
                         scope.launch { activateStoredOrPersonal(userUid) }
                         setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
                     }
@@ -438,6 +554,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     // Room dibuat di perangkat lain dan perangkat ini belum
                     // punya kunci: minta gabung ke room sendiri; perangkat
                     // owner yang sedang online akan auto-approve.
+                    SyncLog.log("Room", "Kunci ruangan belum ada di perangkat ini, meminta gabung.")
                     requestJoin(roomId, userUid, "")
                     return@addOnSuccessListener
                 }
@@ -450,6 +567,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey)
                     keyStore.storeRoomKey(roomId, key)
                     roomKey = key
+                    SyncLog.log("Room", "Kunci ruangan dimuat dari server.")
                     scope.launch { activateStoredOrPersonal(userUid) }
                 } catch (e: Exception) {
                     setStatus("Gagal membuka kunci ruangan: ${e.message}")
@@ -474,6 +592,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             roomKey = localKey
             activeRoomId = roomId
             _uiState.update { state -> state.copy(activeRoomId = roomId) }
+            SyncLog.log("Room", "Room aktif: $roomId.")
             attachRoomListeners(roomId, userUid)
             applySyncState()
             return
@@ -824,6 +943,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         }
         lastPushedText = text
         lastPushedAt = now
+        val sizeBytes = text.toByteArray(Charsets.UTF_8).size
         scope.launch {
             try {
                 val encrypted = ClipboardCrypto.encryptClip(text, key)
@@ -835,6 +955,10 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 )
                 database.getReference("rooms").child(roomId).child("clips").push()
                     .setValue(clipData)
+                    .addOnSuccessListener {
+                        SyncLog.log("Kirim", "Klip $sizeBytes B terkirim ke cloud.")
+                        _uiState.update { state -> state.copy(lastSyncAt = System.currentTimeMillis()) }
+                    }
                     .addOnFailureListener { e ->
                         setStatus("Gagal mengirim klip: ${e.message}")
                     }
@@ -857,6 +981,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         val text = try {
             ClipboardCrypto.decryptClip(ClipboardCrypto.EncryptedClip(cipherB64, ivB64), key)
         } catch (e: Exception) {
+            SyncLog.log("Terima", "Clip remote gagal didekripsi, dibuang.")
             Log.w(TAG, "Clip remote gagal didekripsi, dibuang.")
             return
         }
@@ -868,6 +993,9 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         try {
             val clip = ClipData.newPlainText("Sboard Sync", text)
             systemClipboard?.setPrimaryClip(clip)
+            val sizeBytes = text.toByteArray(Charsets.UTF_8).size
+            SyncLog.log("Terima", "Klip $sizeBytes B diterima dari perangkat lain.")
+            _uiState.update { state -> state.copy(lastSyncAt = now) }
         } catch (e: Exception) {
             Log.e(TAG, "Gagal menulis clipboard sistem: ${e.message}")
         }
@@ -881,8 +1009,13 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         database.getReference("rooms").child(roomId).child("clips")
             .orderByChild("ts").endAt((now - SyncUtils.CLIP_TTL_MS).toDouble()).get()
             .addOnSuccessListener { snapshot ->
+                var removed = 0
                 snapshot.children.forEach { child ->
                     child.ref.removeValue()
+                    removed += 1
+                }
+                if (removed > 0) {
+                    SyncLog.log("Room", "$removed klip kedaluwarsa dihapus dari cloud.")
                 }
             }
             .addOnFailureListener { e ->
@@ -1135,6 +1268,10 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
 
     private fun setStatus(message: String) {
         Log.i(TAG, message)
+        // v1.0.39: setiap status juga masuk ke log sinkronisasi di aplikasi,
+        // supaya user bisa melihat riwayatnya di Pengaturan (dulu status
+        // hanya satu baris yang mudah terlewat).
+        SyncLog.log("Status", message)
         _uiState.update { state -> state.copy(status = message) }
     }
 }

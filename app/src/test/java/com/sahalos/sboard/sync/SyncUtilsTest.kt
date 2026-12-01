@@ -66,4 +66,38 @@ class SyncUtilsTest {
     fun personalRoomId_prefix() {
         assertEquals("personal_uid123", SyncUtils.personalRoomId("uid123"))
     }
+
+    @Test
+    fun signInErrorMessage_developerError() {
+        val message = SyncUtils.signInErrorMessage(10, "Developer error")
+        assertTrue(message.contains("kode 10"))
+        assertTrue(message.contains("SHA-1"))
+    }
+
+    @Test
+    fun signInErrorMessage_cancelled() {
+        assertEquals("Sign-in dibatalkan.", SyncUtils.signInErrorMessage(12501, null))
+    }
+
+    @Test
+    fun signInErrorMessage_failed() {
+        assertTrue(SyncUtils.signInErrorMessage(12500, null).contains("kode 12500"))
+    }
+
+    @Test
+    fun signInErrorMessage_noConnection() {
+        assertTrue(SyncUtils.signInErrorMessage(7, null).contains("koneksi"))
+    }
+
+    @Test
+    fun signInErrorMessage_unknownCodeIncludesDetail() {
+        val message = SyncUtils.signInErrorMessage(99, "aneh")
+        assertTrue(message.contains("kode 99"))
+        assertTrue(message.contains("aneh"))
+    }
+
+    @Test
+    fun signInErrorMessage_unknownCodeNoDetail() {
+        assertEquals("Sign-in gagal (kode 99).", SyncUtils.signInErrorMessage(99, null))
+    }
 }
