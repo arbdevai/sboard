@@ -643,3 +643,19 @@
       (docs/index.html) diperbarui v1.0.37 → v1.0.40.
     - **Tidak disentuh:** sync, Firebase, Rules, App Check enforcement
       (tetap nonaktif sampai sync dites di HP user), tema.
+
+  - **Entri 29 — Verifikasi rilis v1.0.40 (2026-12-01):**
+    - CI rilis run 46627809083 success (commit Release 58c7e72f).
+    - Rilis terbit: https://github.com/arbdevai/sboard/releases/tag/v1.0.40
+      (published 2026-12-01T10:39:35Z), asset `Sboard-v1.0.40.apk`
+      5.122.468 byte (~4,89 MB).
+    - APK diunduh dan diverifikasi langsung: manifest berisi versionName
+      1.0.40 + versionCode 10040; classes.dex berisi literal kode baru
+      Bag 2/3 ("sboard_sync_log.jsonl", "Belum ada event sinkronisasi",
+      "Log Sinkronisasi (", "Log dihapus.", "Tampilan & Tata Letak").
+      Nama class/method baru tidak ditemukan sebagai teks — wajar, R8
+      aktif dan mengobfuscate nama (string literal tidak diacak).
+    - Belum terverifikasi: smoke test di HP (sign-in + sync 2 HP,
+      Settings per-kategori, log terpadu, updater v1.0.39 → v1.0.40,
+      tampilan Compose 1.13) — tetap di tangan user. App Check
+      enforcement tetap nonaktif.
