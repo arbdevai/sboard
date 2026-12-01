@@ -531,3 +531,17 @@
       9.1.0 → 9.3.1 (distribusi terverifikasi HTTP 200). Aturan: jangan
       asumsikan pasangan AGP-Gradle dari nomor minor; baca pesan error
       minimum-version dari AGP itu sendiri.
+
+  - **Entri 24c — v1.0.40 Bagian 1 PERBAIKAN plugin Kotlin (2026-12-01):**
+    - Run 46621826891 (commit cd7b40e, Gradle 9.3.1 sudah OK) GAGAL dengan
+      penyebab pasti dari log: plugin `org.jetbrains.kotlin.android`
+      2.4.0 ditolak AGP 9.1.1 — "The 'org.jetbrains.kotlin.android' plugin
+      is no longer required for Kotlin support since AGP 9.0. Solution:
+      Remove the 'org.jetbrains.kotlin.android' plugin". Perbaikan: hapus
+      `alias(libs.plugins.kotlin.android)` dari app/build.gradle.kts dan
+      root build.gradle.kts, hapus entri `kotlin-android` dari
+      libs.versions.toml. Plugin `kotlin-compose` dan `kotlin-serialization`
+      TETAP dipakai (terpisah dari kotlin.android). Blok top-level
+      `kotlin { compilerOptions { ... } }` tetap dipakai (disediakan AGP).
+      Aturan: AGP 9.0+ membawa dukungan Kotlin bawaan — jangan pernah
+      apply plugin kotlin.android lagi.
