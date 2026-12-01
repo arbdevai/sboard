@@ -580,3 +580,32 @@
       log; tidak ada masalah di sisi itu.
     - **Tes:** 6 kasus resolveSignInAction di SyncUtilsTest (OK/CANCELED/
       lain × ada/tidak data) — termasuk CANCELED-dengan-Intent → PROCESS_DATA.
+
+  - **Entri 26 — v1.0.40 Bagian 2 HIJAU + Bagian 3 Settings per-kategori + log terpadu (2026-12-01):**
+    - **Bagian 2 HIJAU:** run 46623440074 success (commit 0bdab53).
+      Sign-in tidak lagi menulis "dibatalkan" tanpa bukti: Intent hasil
+      selalu diteruskan ke handleSignInResult apa pun resultCode-nya.
+    - **Bagian 3 (Settings per-kategori):** Pengaturan bukan lagi satu
+      halaman scroll panjang. Halaman utama = kartu status IME + daftar 8
+      kategori (Tampilan & Tata Letak, Pengetikan & Gestur, Pintasan Teks
+      & Template, Papan Klip, Sinkronisasi Multi-Perangkat, Pembaruan
+      Aplikasi, Cadangan & Pulihkan, Log); tiap kategori halamannya
+      sendiri. Navigasi state-based (`selectedCategoryId` String di
+      rememberSaveable + BackHandler), tanpa dependensi navigation-compose
+      baru. TopAppBar menampilkan judul + panah kembali di halaman
+      kategori. SectionTitle di tiap seksi dihapus (judul sudah di
+      TopAppBar). Blok seksi lama tidak diubah isinya — hanya dibungkus
+      guard `if (selectedCategory == ...)` supaya tidak ada perilaku
+      yang berubah.
+    - **Bagian 3 (log terpadu):** halaman Log menampilkan event SyncLog
+      (live) + entri crash (CrashLogManager, file) dalam satu daftar,
+      dengan Salin/Bagikan/Hapus untuk kedua sumber sekaligus. "Lihat
+      Semua" di grup log seksi sync membuka halaman Log (param
+      onOpenLogPage di ClipboardSyncSection); dialog log lama dihapus.
+      Dialog crash lama dihapus. SyncLog kini dipersist ke file
+      `sboard_sync_log.jsonl` (satu JSON per baris, maks 200 entri,
+      best-effort — log tidak boleh mematikan app); `SyncLog.init`
+      dipanggil dari SboardApplication.onCreate; `clear()` juga menghapus
+      file. Tes persistensi round-trip + clear di SyncLogTest.
+    - **Jangan:** App Check enforcement tetap nonaktif; sync/Firebase/
+      Rules tidak disentuh.

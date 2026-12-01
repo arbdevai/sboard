@@ -1,11 +1,14 @@
 package com.sahalos.sboard.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,10 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,6 +59,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +80,7 @@ import com.sahalos.sboard.R
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.data.BackupManager
+import com.sahalos.sboard.data.CrashEntry
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.CustomShortcut
 import com.sahalos.sboard.data.SboardPreferences
@@ -81,6 +88,10 @@ import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
 import com.sahalos.sboard.sync.ClipboardSyncManager
+import com.sahalos.sboard.sync.SyncLog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,11 +140,15 @@ fun SettingsScreen(
         shortcutsList = PassiveSuggestionEngine.getAllShortcuts()
     }
 
-    // Cadangan & Log Crash (v1.0.35)
+    // Cadangan & Log (v1.0.35, v1.0.40 bag. 3: log jadi halaman terpadu)
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var crashCount by remember { mutableStateOf(0) }
-    var showCrashDialog by remember { mutableStateOf(false) }
-    var crashLogText by remember { mutableStateOf("") }
+    var crashEntries by remember { mutableStateOf<List<CrashEntry>>(emptyList()) }
+
+    // Navigasi per-kategori (v1.0.40 bag. 3): null = daftar kategori.
+    // Disimpan sebagai id String supaya rememberSaveable selalu aman.
+    var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCategory = SettingsCategory.fromId(selectedCategoryId)
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -178,7 +193,21 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         refreshShortcuts()
-        crashCount = CrashLogManager.getEntries(context).size
+        crashEntries = CrashLogManager.getEntries(context)
+        crashCount = crashEntries.size
+    }
+
+    // Muat ulang entri crash setiap kali halaman Log dibuka.
+    LaunchedEffect(selectedCategoryId) {
+        if (selectedCategory == SettingsCategory.LOG) {
+            crashEntries = CrashLogManager.getEntries(context)
+            crashCount = crashEntries.size
+        }
+    }
+
+    // Tombol kembali sistem: dari halaman kategori kembali ke daftar.
+    BackHandler(enabled = selectedCategory != null) {
+        selectedCategoryId = null
     }
 
     // IME Dynamic Status on Lifecycle ON_RESUME
@@ -217,15 +246,29 @@ fun SettingsScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Pengaturan Sboard",
+                            text = selectedCategory?.title ?: "Pengaturan Sboard",
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp
                         )
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} • Sahal Board",
+                            text = if (selectedCategory == null) {
+                                "v${BuildConfig.VERSION_NAME} • Sahal Board"
+                            } else {
+                                selectedCategory.subtitle
+                            },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                },
+                navigationIcon = {
+                    if (selectedCategory != null) {
+                        IconButton(onClick = { selectedCategoryId = null }) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_arrow_left),
+                                contentDescription = "Kembali"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -243,6 +286,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (selectedCategory == null) {
             // 1. HERO HEADER: Status Aktivasi IME
             if (isImeEnabled && isImeDefault) {
                 // When completely configured, show clean compact success card (Solid Material 3)
@@ -382,8 +426,12 @@ fun SettingsScreen(
                 }
             }
 
+            // Daftar kategori (v1.0.40 bag. 3): halaman utama Pengaturan.
+            SettingsCategoryList(onSelect = { selectedCategoryId = it.id })
+            }
+
+            if (selectedCategory == SettingsCategory.DISPLAY) {
             // 2. SEKSI TAMPILAN & TEMA
-            SectionTitle(title = "Tampilan & Tata Letak")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -517,8 +565,10 @@ fun SettingsScreen(
                 }
             }
 
+            }
+
+            if (selectedCategory == SettingsCategory.TYPING) {
             // 3. SEKSI PENGETIKAN & GESTUR
-            SectionTitle(title = "Pengetikan & Gestur")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -616,8 +666,10 @@ fun SettingsScreen(
                 }
             }
 
+            }
+
+            if (selectedCategory == SettingsCategory.SHORTCUTS) {
             // 4. SEKSI PINTASAN TEKS & TEMPLATE
-            SectionTitle(title = "Pintasan Teks & Template")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -727,8 +779,10 @@ fun SettingsScreen(
                 }
             }
 
+            }
+
+            if (selectedCategory == SettingsCategory.CLIPBOARD) {
             // 5. SEKSI PAPAN KLIP (CLIPBOARD)
-            SectionTitle(title = "Papan Klip (Clipboard)")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -767,12 +821,19 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
-            SectionTitle(title = "Sinkronisasi Multi-Perangkat")
-            ClipboardSyncSection(syncManager = syncManager)
+            }
 
+            if (selectedCategory == SettingsCategory.SYNC) {
+            // 6. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
+            ClipboardSyncSection(
+                syncManager = syncManager,
+                onOpenLogPage = { selectedCategoryId = SettingsCategory.LOG.id }
+            )
+
+            }
+
+            if (selectedCategory == SettingsCategory.UPDATE) {
             // 7. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
-            SectionTitle(title = "Pembaruan Aplikasi")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -984,8 +1045,10 @@ fun SettingsScreen(
                 }
             }
 
+            }
+
+            if (selectedCategory == SettingsCategory.BACKUP) {
             // 8. SEKSI CADANGAN & PULIHKAN (v1.0.35)
-            SectionTitle(title = "Cadangan & Pulihkan")
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)
@@ -1028,97 +1091,26 @@ fun SettingsScreen(
                 }
             }
 
-            // 9. SEKSI LOG CRASH (v1.0.35)
-            SectionTitle(title = "Log Crash")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = if (crashCount == 0) {
-                            "Belum ada crash tercatat. Log hanya tersimpan di HP ini, tidak dikirim ke mana pun."
-                        } else {
-                            "$crashCount crash tercatat di HP ini (hanya tersimpan lokal, tidak dikirim ke mana pun)."
-                        },
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                crashLogText = CrashLogManager.shareText(context)
-                                showCrashDialog = true
-                            },
-                            enabled = crashCount > 0,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Lihat Log", fontSize = 13.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Log Crash Sboard")
-                                    putExtra(Intent.EXTRA_TEXT, CrashLogManager.shareText(context))
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Log Crash"))
-                            },
-                            enabled = crashCount > 0,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Bagikan", fontSize = 13.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                CrashLogManager.clear(context)
-                                crashCount = 0
-                                Toast.makeText(context, "Log crash dihapus.", Toast.LENGTH_SHORT).show()
-                            },
-                            enabled = crashCount > 0,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Hapus", fontSize = 13.sp)
-                        }
-                    }
-                }
             }
 
+            // 9. HALAMAN LOG (v1.0.40 bag. 3): SATU log terpadu — event
+            // SyncLog (live, persisten) + entri crash (file). Dulu menu ini
+            // hanya menampilkan crash ("Belum ada crash tercatat") sehingga
+            // terlihat kosong/tidak guna.
+            if (selectedCategory == SettingsCategory.LOG) {
+                SettingsLogPage(
+                    syncManager = syncManager,
+                    crashEntries = crashEntries,
+                    onClearLogs = {
+                        syncManager.clearSyncLog()
+                        CrashLogManager.clear(context)
+                        crashEntries = emptyList()
+                        crashCount = 0
+                        Toast.makeText(context, "Log dihapus.", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        if (showCrashDialog) {
-            AlertDialog(
-                onDismissRequest = { showCrashDialog = false },
-                title = {
-                    Text(
-                        text = "Log Crash",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    )
-                },
-                text = {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState())
-                    ) {
-                        Text(text = crashLogText, fontSize = 12.sp)
-                    }
-                },
-                confirmButton = {
-                    Button(onClick = { showCrashDialog = false }) {
-                        Text("Tutup")
-                    }
-                }
-            )
         }
 
         if (showShortcutDialog) {
@@ -1291,4 +1283,196 @@ private fun ThemePreviewCard(
             }
         }
     }
+}
+
+/**
+ * Daftar kategori di halaman utama Pengaturan (v1.0.40 bag. 3).
+ * Satu baris per kategori: judul + subjudul + panah. Ketuk untuk membuka
+ * halaman kategori tersebut.
+ */
+@Composable
+private fun SettingsCategoryList(onSelect: (SettingsCategory) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            SettingsCategory.entries.forEachIndexed { index, category ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(category) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = category.title,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = category.subtitle,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_next),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                if (index < SettingsCategory.entries.size - 1) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Halaman Log terpadu (v1.0.40 bag. 3): SATU log yang benar-benar berisi
+ * sesuatu — event SyncLog (live, persisten ke file) + entri crash (file).
+ * Dulu halaman ini hanya menampilkan crash ("Belum ada crash tercatat")
+ * sehingga terlihat kosong/tidak guna. Salin/Bagikan/Hapus berlaku untuk
+ * kedua sumber sekaligus.
+ */
+@Composable
+private fun SettingsLogPage(
+    syncManager: ClipboardSyncManager,
+    crashEntries: List<CrashEntry>,
+    onClearLogs: () -> Unit
+) {
+    val context = LocalContext.current
+    val syncEvents by syncManager.syncLogEvents.collectAsStateWithLifecycle()
+
+    fun combinedShareText(): String {
+        val syncPart = SyncLog.shareText()
+        val crashPart = CrashLogManager.shareText(context)
+        return "$syncPart\n\n--- Log Crash ---\n$crashPart"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "Semua event tercatat di HP ini, tidak dikirim ke mana pun. " +
+                "Kirim log ini kalau sinkronisasi bermasalah.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                        as? ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText("Log Sboard", combinedShareText())
+                    )
+                    Toast.makeText(context, "Log disalin.", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Salin", fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Log Sboard")
+                        putExtra(Intent.EXTRA_TEXT, combinedShareText())
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Bagikan Log"))
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Bagikan", fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = { onClearLogs() },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Hapus", fontSize = 13.sp)
+            }
+        }
+
+        Text(
+            text = "Log Sinkronisasi (${syncEvents.size})",
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp
+        )
+        if (syncEvents.isEmpty()) {
+            Text(
+                text = "Belum ada event sinkronisasi. Masuk dan sinkronisasi akan tercatat di sini.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                syncEvents.reversed().forEach { event ->
+                    Text(
+                        text = "[${SyncLog.formatTime(event.timestamp)}] ${event.tag}: ${event.message}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Text(
+            text = "Log Crash (${crashEntries.size})",
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp
+        )
+        if (crashEntries.isEmpty()) {
+            Text(
+                text = "Belum ada crash tercatat.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                crashEntries.reversed().forEach { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = formatCrashTime(entry.time),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = entry.exception.lineSequence().firstOrNull().orEmpty(),
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatCrashTime(timestamp: Long): String {
+    if (timestamp <= 0L) return "-"
+    return SimpleDateFormat("dd MMM yyyy HH:mm:ss", Locale("id", "ID")).format(Date(timestamp))
 }

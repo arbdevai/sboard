@@ -1,6 +1,9 @@
 package com.sahalos.sboard.sync
 
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,5 +64,40 @@ class SyncLogTest {
     fun formatTime_zeroReturnsDash() {
         assertEquals("-", SyncLog.formatTime(0L))
         assertEquals("-", SyncLog.formatTime(-5L))
+    }
+
+    // v1.0.40 bag. 3: log dipersist ke file supaya riwayat tidak hilang
+    // saat proses restart (dulu hanya di memori).
+    @Test
+    fun persistence_roundTripThroughFile() {
+        val dir = Files.createTempDirectory("synclog-test").toFile()
+        try {
+            SyncLog.init(dir)
+            SyncLog.log("Masuk", "Memulai sign-in Google...", 1_000L)
+            SyncLog.log("Masuk", "Masuk berhasil.", 2_000L)
+            // Simulasi restart proses: init ulang memuat dari file.
+            SyncLog.init(dir)
+            val events = SyncLog.snapshot()
+            assertEquals(2, events.size)
+            assertEquals("Memulai sign-in Google...", events[0].message)
+            assertEquals("Masuk berhasil.", events[1].message)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun persistence_clearDeletesFile() {
+        val dir = Files.createTempDirectory("synclog-test").toFile()
+        try {
+            SyncLog.init(dir)
+            SyncLog.log("Tes", "event", 1_000L)
+            assertTrue(File(dir, "sboard_sync_log.jsonl").exists())
+            SyncLog.clear()
+            assertFalse(File(dir, "sboard_sync_log.jsonl").exists())
+            assertTrue(SyncLog.snapshot().isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

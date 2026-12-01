@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.database.FirebaseDatabase
+import com.sahalos.sboard.sync.SyncLog
 
 /**
  * Application Sboard (v1.0.38): inisialisasi Firebase sekali per proses.
@@ -19,6 +20,9 @@ class SboardApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // v1.0.40 bag. 3: aktifkan persistensi log sinkronisasi sebelum
+        // pemakaian pertama — tanpa ini log hanya hidup di memori.
+        SyncLog.init(filesDir)
         if (FirebaseApp.getApps(this).isEmpty()) return
         FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
             PlayIntegrityAppCheckProviderFactory.getInstance()
