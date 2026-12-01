@@ -628,3 +628,18 @@
       bump Kotlin). Risiko breaking API rendah: kode UI tidak memakai
       Material 2, ConstraintLayout, TextFieldValue/BasicTextField, atau
       rememberRipple.
+
+  - **Entri 28 — v1.0.40 Bagian 4 HIJAU + RILIS v1.0.40 (2026-12-01):**
+    - **Bagian 4 HIJAU:** run 46626541477 success (commit e3d6cf50).
+      Bump BOM saja, tanpa perubahan kode UI — tidak ada breaking change
+      API Compose yang perlu diperbaiki (risiko rendah sudah terbukti:
+      build + semua unit test hijau).
+    - **Rilis v1.0.40:** versionName 1.0.40, versionCode 10040. Isi rilis:
+      Compose BOM 2026.11.01 (Compose 1.13.0 / material3 1.5.0) +
+      toolchain AGP 9.1.1 / Gradle 9.3.1 / compileSdk 37.1; sign-in tidak
+      lagi "dibatalkan" tanpa bukti (error asli dari Intent dibaca);
+      Pengaturan per-kategori (8 halaman) + log terpadu SyncLog + crash
+      yang dipersist ke file. Fallback versi landing page
+      (docs/index.html) diperbarui v1.0.37 → v1.0.40.
+    - **Tidak disentuh:** sync, Firebase, Rules, App Check enforcement
+      (tetap nonaktif sampai sync dites di HP user), tema.
