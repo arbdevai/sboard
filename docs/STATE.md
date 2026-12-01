@@ -351,3 +351,10 @@
       ("Unresolved reference: compilerOptions") → pindah ke blok top-level
       `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }`
       setelah blok `android`.
+    - **Lanjutan 2026-12-01 (run 46611575917, job 142517880059):** Kotlin
+      2.4.0 menjadikan inferensi reified ke intersection type sebagai
+      ERROR (dulu warning): `arrayOf(clean, boost, now, ...)` di
+      `UserDictionaryDbHelper.kt` (String+Int+Long → `Comparable<*> &
+      Serializable`) → beri type argument eksplisit `arrayOf<Any?>(...)`
+      di 3 tempat (baris 128, 155, 228). Aturan: `arrayOf` dengan elemen
+      bertipe campuran WAJIB pakai type argument eksplisit.

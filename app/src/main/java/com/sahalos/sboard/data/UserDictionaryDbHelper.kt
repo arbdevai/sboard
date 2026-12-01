@@ -125,7 +125,7 @@ class UserDictionaryDbHelper(private val context: Context) :
                     $COL_FREQUENCY = $COL_FREQUENCY + ?,
                     $COL_LAST_USED = ?;
                 """.trimIndent(),
-                arrayOf(clean, boost, now, boost, now)
+                arrayOf<Any?>(clean, boost, now, boost, now)
             )
         } catch (e: Exception) {
             Log.e(TAG, "Error learning word '$clean': ${e.message}")
@@ -152,7 +152,7 @@ class UserDictionaryDbHelper(private val context: Context) :
                     $COL_FREQUENCY = MAX($COL_FREQUENCY, excluded.$COL_FREQUENCY),
                     $COL_LAST_USED = MAX($COL_LAST_USED, excluded.$COL_LAST_USED);
                 """.trimIndent(),
-                arrayOf(clean, frequency.coerceAtLeast(1), lastUsed)
+                arrayOf<Any?>(clean, frequency.coerceAtLeast(1), lastUsed)
             )
         } catch (e: Exception) {
             Log.e(TAG, "Error importing word '$clean': ${e.message}")
@@ -225,7 +225,7 @@ class UserDictionaryDbHelper(private val context: Context) :
                     $COL_EXPANSION = ?,
                     $COL_CREATED_AT = ?;
                 """.trimIndent(),
-                arrayOf(cleanShortcut, cleanExpansion, now, cleanExpansion, now)
+                arrayOf<Any?>(cleanShortcut, cleanExpansion, now, cleanExpansion, now)
             )
         } catch (e: Exception) {
             Log.e(TAG, "Error adding shortcut '$cleanShortcut': ${e.message}")
