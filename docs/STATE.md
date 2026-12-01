@@ -467,3 +467,28 @@
       kotak pintasan/empty-state pakai surfaceVariant solid (tanpa alpha).
       Perilaku/fitur lain di Pengaturan tidak diubah; tema terang + OLED
       Black tetap jalan.
+
+  - **Entri 23 — v1.0.39 RILIS (2026-12-01):**
+    - **Bagian 1 (commit 5b0b597, CI run 46615950300 success):** perbaikan
+      sign-in bisu + log sinkronisasi di aplikasi + fix ensurePersonalRoom.
+    - **Bagian 2 (commit 4ddd93b0, CI run 46616878255 success):** redesain
+      UI/UX Pengaturan + pola visual tunggal.
+    - **Rilis:** versionCode 10039, versionName 1.0.39, commit
+      "Release v1.0.39" (454e982). TERVERIFIKASI 2026-12-01 ~16:40 WIB: CI
+      rilis run 46617900256 success; release terbit
+      https://github.com/arbdevai/sboard/releases/tag/v1.0.39, asset
+      Sboard-v1.0.39.apk 5.078.825 byte (4,84 MB — sama dengan v1.0.38,
+      perubahan hanya kode Kotlin/UI).
+    - **Cara user mengetes:** instal v1.0.39 (update dari dalam aplikasi
+      atau unduh APK rilis). Pengaturan > Sinkronisasi Multi-Perangkat:
+      ketuk "Masuk dengan Google" → pilih akun → selama proses tampil
+      "Menghubungkan ke Google..."; sukses → header "Terhubung sebagai
+      <email>" + room aktif + terakhir masuk/sinkron; gagal/batal → pesan
+      error yang bisa dibaca + tombol "Coba lagi". Semua event tercatat di
+      "Log Sinkronisasi" (Lihat Semua / Salin / Bagikan / Hapus). Setelah
+      masuk, ruang pribadi dibuat otomatis (fix ensurePersonalRoom) —
+      kalau dulu mentok di "Gagal memuat ruang sync", sekarang harusnya
+      langsung jadi. App Check enforcement MASIH tidak aktif (tunggu sync
+      teruji di HP).
+    - **Belum terverifikasi:** smoke test sign-in + sync 2 HP di v1.0.39,
+      latensi p95 <1s, App Check enforcement.
