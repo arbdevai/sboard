@@ -8,7 +8,13 @@ plugins {
 
 android {
     namespace = "com.sahalos.sboard"
-    compileSdk = 36
+    // v1.0.40: Compose 1.13 (BOM 2026.11.01) mensyaratkan compileSdk 37.1
+    // (minCompileSdk=37 + minCompileMinorSdk=1 di AAR ui-android 1.13.0).
+    // targetSdk TETAP 36 — tidak ada keharusan menaikkan target, dan ini
+    // menghindari behavior change Android 17 di rilis ini.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.sahalos.sboard"

@@ -492,3 +492,32 @@
       teruji di HP).
     - **Belum terverifikasi:** smoke test sign-in + sync 2 HP di v1.0.39,
       latensi p95 <1s, App Check enforcement.
+
+  - **Entri 24 — v1.0.40 KOMPATIBILITAS Compose BOM 2026.11.01 (2026-12-01, sebelum update):**
+    - **BOM 2026.11.01 mem-pin:** ui/runtime/foundation/animation 1.13.0,
+      material3 1.5.0 (terverifikasi dari POM BOM di Google Maven).
+    - **Bukan sekadar ganti satu baris.** AAR `ui-android` 1.13.0
+      (terverifikasi dari `aar-metadata.properties` di AAR):
+      `minCompileSdk=37`, `minCompileMinorSdk=1`,
+      `minAndroidGradlePluginVersion=9.1.0`. Jadi wajib: compileSdk 37.1
+      (`compileSdk { version = release(37) { minorApiLevel = 1 } }`,
+      `compileSdk = 37` saja TIDAK cukup karena minor 0 < 1) + AGP 9.1.0+.
+      Dokumentasi rilis (Android Developers Blog Nov '26, diverifikasi via
+      pencarian) konsisten: butuh Kotlin 2.2+ dan compileSdk 37.1.
+    - **Kotlin TIDAK perlu naik:** runtime 1.13.0 dibangun dengan
+      kotlin-stdlib 2.2.20 (terverifikasi dari POM runtime); proyek di
+      Kotlin 2.4.0 sudah memenuhi syarat 2.2+. Kotlin 2.4.21 adalah latest
+      stabil tapi tidak dibutuhkan — jangan bump tanpa alasan.
+    - **AGP 9.1.1** (patch terbaru lini 9.1.x, stabil, terverifikasi di
+      Google Maven) + **Gradle 9.1.0** (distribusi terverifikasi HTTP 200).
+      AGP 9.1.x butuh Gradle 9.1.x; Gradle 9.1 jalan di JDK 17 (CI memakai
+      Temurin 17 — OK).
+    - **targetSdk TETAP 36:** tidak ada keharusan dari AAR; menaikkan
+      target ke 37 akan mengaktifkan behavior change Android 17 — dihindari
+      di rilis ini.
+    - **Rencana v1.0.40 (per bagian, commit + push + CI tiap bagian):**
+      Bagian 1 = toolchain (AGP 9.1.1 + Gradle 9.1.0 + compileSdk 37.1)
+      tanpa ubah BOM — isolasi risiko toolchain; Bagian 2 = BOM 2026.11.01
+      + perbaikan breaking change API Compose; Bagian 3 = rilis v1.0.40.
+      JANGAN sentuh: sync, Firebase, Rules, App Check enforcement (tetap
+      nonaktif), tema.
