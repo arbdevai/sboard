@@ -210,4 +210,5 @@ owner = room dengan members hanya owner sendiri.
 ## 11. Keputusan yang masih butuh user
 
 - ~~Scope v1~~ — DIPUTUSKAN 2026-12-01: langsung dengan invite.
-- Akun Google mana yang dipakai untuk project Firebase?
+- Akun Google untuk project Firebase: **sahal.mahfudh.id@gmail.com**
+  (diputuskan user 2026-12-01).
