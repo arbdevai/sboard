@@ -346,3 +346,8 @@
       jvmTarget.set(JvmTarget.JVM_17) }`. Peringatan "Gradle 8.13
       deprecated, minimum 8.14.4 di Kotlin 2.5.0" hanya warning di 2.4.0 —
       tidak di-upgrade (perubahan minimal).
+    - **Lanjutan 2026-12-01 (run 46611124507, job 142516337560):**
+      `compilerOptions` di DALAM blok `android {}` tidak dikenali AGP 8.13
+      ("Unresolved reference: compilerOptions") → pindah ke blok top-level
+      `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }`
+      setelah blok `android`.

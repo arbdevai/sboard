@@ -68,12 +68,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+// Kotlin 2.4.0: jvmTarget pindah ke ekstensi `kotlin` top-level (bukan di
+// dalam blok `android` — `android.compilerOptions` tidak dikenali AGP 8.13).
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
