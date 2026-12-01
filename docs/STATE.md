@@ -192,3 +192,19 @@
 16. **v1.0.37 — REVERT v1.0.36, Tema Terang Dikembalikan:**
     - File: `ThemeConfig.kt`, `README.md`, `app/build.gradle.kts`.
     - **Alasan:** salah paham. Keluhan user soal "keyboard beda jauh" ternyata soal **demo keyboard di halaman web**, bukan soal aplikasi: demo di web tampil terang beraksen emas tanpa baris CTRL, jauh dari keyboard asli user (gambar 1-2). Kedua tema (OLED Black & Material Light) di aplikasi adalah keyboard asli user dan harus tetap ada. Maka v1.0.36 dibatalkan: objek tema `MaterialLight` dikembalikan persis seperti semula dan `AvailableThemes` kembali berisi keduanya; README kembali ke redaksi dua tema. v1.0.36 sempat terbit (CI sukses, `Sboard-v1.0.36.apk`) tapi jangan dipakai — v1.0.37 ini yang benar.
+
+17. **PRD Clipboard Multi-Perangkat (Firebase) — 2026-12-01:**
+    - File: `docs/PRD-clipboard-sync.md`. Belum ada kode.
+    - Ide user: ekosistem ala iOS — clipboard multi-device, akun yang diundang
+      dan diizinkan bisa melihat clipboard / copy-paste real-time. Keputusan:
+      pakai Firebase (Spark/gratis, tanpa kartu kredit). Syarat user: API
+      tidak bocor + latensi dioptimasi.
+    - Poin kunci PRD: API key Firebase bukan rahasia (yang melindungi adalah
+      Rules + Auth + App Check); `google-services.json` TIDAK di-commit,
+      lewat GitHub Secret + inject CI; kunci API direstriksi ke package +
+      SHA-1; E2E AES-256-GCM + kunci via QR; expire 1 jam; RTDB region
+      `asia-southeast1`, satu listener, `limitToLast(50)`, teks saja, target
+      p95 < 1 detik. Tanpa Cloud Functions (butuh Blaze = kartu).
+    - Menunggu keputusan user: scope v1 (A) perangkat sendiri saja
+      (direkomendasikan) atau (B) langsung dengan invite; dan akun Google
+      mana untuk project Firebase.
