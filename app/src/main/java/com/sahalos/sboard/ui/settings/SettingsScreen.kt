@@ -264,16 +264,11 @@ fun SettingsScreen(
                         )
                     }
                 },
-                navigationIcon = {
-                    if (selectedCategory != null) {
-                        IconButton(onClick = { selectedCategoryId = null }) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_arrow_left),
-                                contentDescription = "Kembali"
-                            )
-                        }
-                    }
-                },
+                // v1.0.41 bag. 2: TIDAK ada tombol back in-app — ini aplikasi
+                // Android, bukan web. Kembali hanya lewat tombol/gesture back
+                // sistem (BackHandler di atas). Tombol panah di sini dihapus
+                // atas permintaan user ("kok lu kasih tombol back lu kira
+                // ini web").
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = settingsSurface()
                 )

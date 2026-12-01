@@ -689,3 +689,18 @@
       Pelajaran: verify_kotlin_syntax.py TIDAK menangkap unresolved
       reference — kalau memakai simbol Material3 baru di file lain, cek
       import-nya manual (grep pemakaian vs import di file yang sama).
+
+  - **Entri 31 — v1.0.41 Bagian 1 HIJAU + Bagian 2 hapus tombol back (2026-12-02):**
+    - **Bagian 1 HIJAU:** run 46731765588 success (commit c3ef781, fix
+      import CardDefaults). Palet Pengaturan di tema gelap kini hitam
+      solid + border tipis; tema terang tidak berubah.
+    - **Bagian 2 (tombol back):** navigationIcon (panah ic_arrow_left)
+      dihapus dari TopAppBar SettingsScreen.kt; judul + subjudul halaman
+      tetap. Kembali hanya lewat tombol/gesture back sistem Android
+      (BackHandler yang sudah ada, selectedCategoryId = null). Tidak ada
+      affordance back in-app lain di Pengaturan (panah ic_next di daftar
+      kategori itu navigasi maju; "Batal" hanya menutup dialog).
+      ic_arrow_left masih dipakai layar keyboard sendiri (Clipboard /
+      Emoji picker) — bukan Pengaturan, tidak disentuh.
+    - **Rilis v1.0.41 TETAP DITAHAN** sampai parent konfirmasi perbaikan
+      fingerprint SHA-1 / secret GOOGLE_SERVICES_JSON selesai.
