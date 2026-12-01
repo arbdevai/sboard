@@ -545,3 +545,38 @@
       `kotlin { compilerOptions { ... } }` tetap dipakai (disediakan AGP).
       Aturan: AGP 9.0+ membawa dukungan Kotlin bawaan — jangan pernah
       apply plugin kotlin.android lagi.
+
+  - **Entri 25 — v1.0.40 Bagian 1 HIJAU + Bagian 2 DIAGNOSIS "Sign-in dibatalkan" palsu (2026-12-01):**
+    - **Bagian 1 HIJAU:** run 46622453133 success (commit a248604). Rantai
+      perbaikan toolchain: Gradle 9.1.0 → 9.3.1 (AGP 9.1.1 menuntut
+      minimum 9.3.1) + hapus plugin kotlin.android (AGP 9.0+ punya
+      dukungan Kotlin bawaan). AGP 9.1.1 + Gradle 9.3.1 + compileSdk 37.1
+      + Kotlin 2.4.0 + targetSdk 36 (tetap).
+    - **Laporan user (16:55 WIB, setelah tes v1.0.39 di HP):** SyncLog
+      "[16:53:31] Memulai sign-in Google... [16:53:35] Sign-in
+      dibatalkan." padahal user TIDAK membatalkan — jeda 4 detik, user
+      memilih akun Gmail lalu tidak melakukan apa-apa.
+    - **DIAGNOSIS TERBUKTI dari kode:** ClipboardSyncSection.kt:92
+      (v1.0.39) — `RESULT_CANCELED` langsung memanggil
+      `onSignInCancelled()` TANPA membaca `result.data`. Saat Play
+      Services gagal di tengah jalan (mis. konfigurasi OAuth/SHA-1),
+      activity sign-in finish dengan CANCELED dan error aslinya
+      (ApiException + kode) ada di Intent hasil — tidak pernah dibaca,
+      user malah disalahkan ("dibatalkan"). `handleSignInResult` sudah
+      bisa mengekstrak ApiException + memetakan kodenya, tapi hanya
+      dipanggil saat RESULT_OK.
+    - **Perbaikan (Bagian 2):** `SyncUtils.resolveSignInAction`
+      (fungsi murni, framework-free, bisa unit-test): Intent ADA →
+      PROCESS_DATA apa pun resultCode-nya; Intent TIDAK ADA + CANCELED →
+      USER_CANCELLED; selain itu FAILED. `ClipboardSyncManager.
+      handleSignInActivityResult` sebagai titik masuk tunggal; callback
+      launcher mendelegasikan semua hasil ke sana. ApiException mentah
+      juga dicatat ke SyncLog. "Dibatalkan" hanya dipakai dengan bukti
+      (CANCELED + tanpa data). Migrasi ke Credential Manager TIDAK
+      diperlukan — alur legacy sudah bisa memunculkan error asli begitu
+      Intent dibaca. Kehilangan result karena lifecycle BUKAN penyebab
+      (result sampai sebagai CANCELED; hanya tidak dibaca).
+      `default_web_client_id`: getSignInIntent sudah mengecek kosong +
+      log; tidak ada masalah di sisi itu.
+    - **Tes:** 6 kasus resolveSignInAction di SyncUtilsTest (OK/CANCELED/
+      lain × ada/tidak data) — termasuk CANCELED-dengan-Intent → PROCESS_DATA.

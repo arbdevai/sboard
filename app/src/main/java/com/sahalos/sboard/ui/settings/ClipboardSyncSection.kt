@@ -1,6 +1,5 @@
 package com.sahalos.sboard.ui.settings
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -79,20 +78,15 @@ fun ClipboardSyncSection(syncManager: ClipboardSyncManager) {
     val signInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        // v1.0.39: SEMUA result code ditangani — dulu hanya RESULT_OK,
-        // sisanya bisu total (penyebab utama laporan "tidak merespons").
-        when (result.resultCode) {
-            Activity.RESULT_OK -> {
-                syncManager.handleSignInResult(result.data) { success ->
-                    if (success) {
-                        Toast.makeText(context, "Masuk berhasil.", Toast.LENGTH_SHORT).show()
-                    }
-                }
+        // v1.0.40 bag. 2: delegasikan SEMUA hasil ke manager — Intent hasil
+        // diteruskan apa pun resultCode-nya supaya ApiException asli terbaca.
+        // Dulu CANCELED langsung dianggap "dibatalkan" tanpa membaca Intent
+        // (laporan user 2026-12-01 16:55 WIB: tidak membatalkan tapi log
+        // menulis "Sign-in dibatalkan.").
+        syncManager.handleSignInActivityResult(result.resultCode, result.data) { success ->
+            if (success) {
+                Toast.makeText(context, "Masuk berhasil.", Toast.LENGTH_SHORT).show()
             }
-            Activity.RESULT_CANCELED -> syncManager.onSignInCancelled()
-            else -> syncManager.onSignInFailed(
-                "Sign-in gagal (kode hasil ${result.resultCode})."
-            )
         }
     }
 

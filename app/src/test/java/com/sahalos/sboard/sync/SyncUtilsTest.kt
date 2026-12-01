@@ -100,4 +100,55 @@ class SyncUtilsTest {
     fun signInErrorMessage_unknownCodeNoDetail() {
         assertEquals("Sign-in gagal (kode 99).", SyncUtils.signInErrorMessage(99, null))
     }
+
+    // v1.0.40 bag. 2: Intent hasil SELALU diproses apa pun resultCode-nya —
+    // error asli (ApiException) hanya bisa dibaca dari Intent. Hanya
+    // CANCELED tanpa data yang disimpulkan "dibatalkan".
+    @Test
+    fun resolveSignInAction_okWithData_processesData() {
+        assertEquals(
+            SyncUtils.SignInResultAction.PROCESS_DATA,
+            SyncUtils.resolveSignInAction(SyncUtils.ACTIVITY_RESULT_OK, true)
+        )
+    }
+
+    @Test
+    fun resolveSignInAction_cancelledWithData_processesData() {
+        assertEquals(
+            SyncUtils.SignInResultAction.PROCESS_DATA,
+            SyncUtils.resolveSignInAction(SyncUtils.ACTIVITY_RESULT_CANCELED, true)
+        )
+    }
+
+    @Test
+    fun resolveSignInAction_cancelledWithoutData_isUserCancelled() {
+        assertEquals(
+            SyncUtils.SignInResultAction.USER_CANCELLED,
+            SyncUtils.resolveSignInAction(SyncUtils.ACTIVITY_RESULT_CANCELED, false)
+        )
+    }
+
+    @Test
+    fun resolveSignInAction_okWithoutData_isFailed() {
+        assertEquals(
+            SyncUtils.SignInResultAction.FAILED,
+            SyncUtils.resolveSignInAction(SyncUtils.ACTIVITY_RESULT_OK, false)
+        )
+    }
+
+    @Test
+    fun resolveSignInAction_otherCodeWithoutData_isFailed() {
+        assertEquals(
+            SyncUtils.SignInResultAction.FAILED,
+            SyncUtils.resolveSignInAction(2, false)
+        )
+    }
+
+    @Test
+    fun resolveSignInAction_otherCodeWithData_processesData() {
+        assertEquals(
+            SyncUtils.SignInResultAction.PROCESS_DATA,
+            SyncUtils.resolveSignInAction(2, true)
+        )
+    }
 }

@@ -55,6 +55,29 @@ object SyncUtils {
         return now - timestamp > CLIP_TTL_MS
     }
 
+    /** Nilai android.app.Activity.RESULT_OK / RESULT_CANCELED — ditulis
+     * eksplisit supaya fungsi di bawah tetap bebas framework Android dan
+     * bisa di-unit-test di JVM biasa. */
+    const val ACTIVITY_RESULT_OK: Int = -1
+    const val ACTIVITY_RESULT_CANCELED: Int = 0
+
+    /**
+     * Keputusan dari hasil activity sign-in (v1.0.40 bag. 2) — fungsi murni.
+     * Aturan: kalau Intent hasil ADA, datanya SELALU diproses (error asli
+     * ApiException ada di Intent, apa pun resultCode-nya — Play Services
+     * sering finish dengan CANCELED saat gagal di tengah jalan). Hanya
+     * kalau Intent TIDAK ADA dan resultCode CANCELED, baru disimpulkan
+     * user membatalkan. Dulu CANCELED langsung dianggap "dibatalkan"
+     * tanpa membaca Intent (laporan user 2026-12-01 16:55 WIB).
+     */
+    enum class SignInResultAction { PROCESS_DATA, USER_CANCELLED, FAILED }
+
+    fun resolveSignInAction(resultCode: Int, hasData: Boolean): SignInResultAction {
+        if (hasData) return SignInResultAction.PROCESS_DATA
+        return if (resultCode == ACTIVITY_RESULT_CANCELED) SignInResultAction.USER_CANCELLED
+        else SignInResultAction.FAILED
+    }
+
     /**
      * Pesan sign-in Google yang bisa dibaca user dari kode status ApiException
      * (v1.0.39 — sebelumnya pesan mentah ditelan / hanya muncul sebagai satu

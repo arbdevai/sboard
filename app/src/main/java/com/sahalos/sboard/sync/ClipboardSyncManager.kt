@@ -280,6 +280,33 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
     }
 
     /**
+     * Titik masuk tunggal hasil activity sign-in (v1.0.40 bag. 2).
+     * Intent hasil SELALU diteruskan ke handleSignInResult apa pun
+     * resultCode-nya, supaya ApiException asli (mis. kode 10 konfigurasi
+     * OAuth/SHA-1) terbaca dan dipetakan — bukan langsung "dibatalkan".
+     * "Dibatalkan" hanya dipakai kalau Intent TIDAK ADA dan resultCode
+     * CANCELED (satu-satunya bukti batal yang valid). Keputusan murni
+     * di SyncUtils.resolveSignInAction (bisa unit-test).
+     */
+    fun handleSignInActivityResult(resultCode: Int, data: Intent?, onDone: (Boolean) -> Unit) {
+        when (SyncUtils.resolveSignInAction(resultCode, data != null)) {
+            SyncUtils.SignInResultAction.PROCESS_DATA -> {
+                SyncLog.log("Masuk", "Hasil sign-in diterima (kode hasil $resultCode); membaca data hasil...")
+                handleSignInResult(data, onDone)
+            }
+            SyncUtils.SignInResultAction.USER_CANCELLED -> {
+                SyncLog.log("Masuk", "Sign-in dibatalkan user (kode hasil $resultCode, tanpa data hasil).")
+                onSignInCancelled()
+                postDone(onDone, false)
+            }
+            SyncUtils.SignInResultAction.FAILED -> {
+                onSignInFailed("Sign-in gagal (kode hasil $resultCode, tanpa data hasil).")
+                postDone(onDone, false)
+            }
+        }
+    }
+
+    /**
      * Dipanggil dari Settings dengan data hasil sign-in.
      * v1.0.39: SEMUA jalur memberi umpan balik — tidak ada lagi jalur bisu.
      * `signingIn` di-set selama proses, `signedIn`/`email` di-update langsung
@@ -324,6 +351,9 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                         postDone(onDone, false)
                     }
             } catch (e: ApiException) {
+                // v1.0.40 bag. 2: catat kode mentah untuk diagnosis — pesan
+                // yang dipetakan di bawah sudah berisi kode ini juga.
+                SyncLog.log("Masuk", "Google Sign-In mengembalikan ApiException kode ${e.statusCode}.")
                 val message = SyncUtils.signInErrorMessage(e.statusCode, e.message)
                 _uiState.update { state -> state.withSignInError(message) }
                 setStatus(message)
