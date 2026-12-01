@@ -339,3 +339,10 @@
       (c) `SYNC_HISTORY_LIMIT: Long` → `Int` (`limitToLast` minta Int).
       (d) `endAt(Long)` tidak ada overload-nya → `.toDouble()`. Error
       `idToken: Any` dan blok 883-889 adalah cascade dari (b) + (d).
+    - **Lanjutan 2026-12-01 (run 46610651535, job 142514718795):** Kotlin
+      2.4.0 menjadikan `kotlinOptions.jvmTarget` error keras ("Using
+      'jvmTarget: String' is an error. Please migrate to the compilerOptions
+      DSL") → migrasi `app/build.gradle.kts` ke `compilerOptions {
+      jvmTarget.set(JvmTarget.JVM_17) }`. Peringatan "Gradle 8.13
+      deprecated, minimum 8.14.4 di Kotlin 2.5.0" hanya warning di 2.4.0 —
+      tidak di-upgrade (perubahan minimal).
