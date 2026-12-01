@@ -31,7 +31,7 @@ object SyncUtils {
     const val PERSONAL_ROOM_NAME: String = "Ruang Utama"
 
     /** Batas riwayat sync yang di-download saat pertama kali (PRD §5). */
-    const val SYNC_HISTORY_LIMIT: Long = 50
+    const val SYNC_HISTORY_LIMIT: Int = 50
 
     fun personalRoomId(uid: String): String = PERSONAL_ROOM_PREFIX + uid
 

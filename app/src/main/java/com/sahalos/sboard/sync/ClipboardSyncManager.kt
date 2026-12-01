@@ -879,7 +879,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         if (now - lastPruneAt < 5 * 60_000L) return
         lastPruneAt = now
         database.getReference("rooms").child(roomId).child("clips")
-            .orderByChild("ts").endAt(now - SyncUtils.CLIP_TTL_MS).get()
+            .orderByChild("ts").endAt((now - SyncUtils.CLIP_TTL_MS).toDouble()).get()
             .addOnSuccessListener { snapshot ->
                 snapshot.children.forEach { child ->
                     child.ref.removeValue()

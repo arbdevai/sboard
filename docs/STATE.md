@@ -322,3 +322,20 @@
     - **Aturan permanen:** JANGAN pakai artifact Firebase `-ktx` lagi;
       selalu cek isi POM BoM di Google Maven sebelum menambah dependensi
       Firebase baru.
+    - **Lanjutan 2026-12-01 (run 46609690125, job 142511411917):** setelah
+      fix -ktx, CI gagal di `:app:compileDebugKotlin` (15 error, semua di
+      `ClipboardSyncManager.kt` + 1 error metadata). Penyebab terverifikasi
+      dari log + inspeksi AAR di Google Maven:
+      (a) `firebase-auth-25.0.0-api.jar` dikompilasi dengan Kotlin 2.4.0,
+      proyek masih Kotlin 2.2.20 ("binary version of its metadata is 2.4.0,
+      expected 2.2.0") → naikkan Kotlin ke **2.4.0** (terverifikasi ada di
+      Maven Central; AGP 8.13.0, tanpa Hilt/KSP/Room di proyek ini).
+      (b) `play-services-auth` **22.0.0 menghapus `GoogleSignIn` /
+      `GoogleSignInClient`** (terverifikasi: classes.jar 22.0.0 tidak
+      memuatnya) → turunkan ke **21.3.0** (versi yang dipakai docs Firebase
+      untuk legacy Google Sign-In). `GoogleSignInOptions` /
+      `GoogleSignInAccount` bukan di artifact itu, melainkan di transitive
+      `play-services-base` 18.5.0 (terverifikasi dari AAR).
+      (c) `SYNC_HISTORY_LIMIT: Long` → `Int` (`limitToLast` minta Int).
+      (d) `endAt(Long)` tidak ada overload-nya → `.toDouble()`. Error
+      `idToken: Any` dan blok 883-889 adalah cascade dari (b) + (d).
