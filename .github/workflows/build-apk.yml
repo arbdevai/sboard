@@ -83,7 +83,11 @@ jobs:
 
       - name: Set up Rust & cargo-ndk
         run: |
-          rustup target add aarch64-linux-android x86_64-linux-android
+          # v1.0.44: armeabi-v7a WAJIB — tanpa .so 32-bit, APK ditolak
+          # installer di HP 32-bit (INSTALL_FAILED_NO_MATCHING_ABIS).
+          # Kasus nyata: Samsung Galaxy J1 Ace SM-J111F (Spreadtrum
+          # SC9830, armeabi-v7a) tidak bisa instal legacy v1.0.43.
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk || true
 
       - name: Build Rust native core (sboard-core)
@@ -98,7 +102,10 @@ jobs:
           export ANDROID_NDK_HOME="$NDK_DIR"
           mkdir -p app/src/main/jniLibs
           cd sboard-core
-          cargo ndk -t arm64-v8a -t x86_64 -o ../app/src/main/jniLibs build --release
+          # v1.0.44: --platform 21 eksplisit (default cargo-ndk memang
+          # 21, tapi dikunci supaya tidak berubah diam-diam) + target
+          # armeabi-v7a (lihat "Set up Rust & cargo-ndk" di atas).
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 21 -o ../app/src/main/jniLibs build --release
           cd ..
           ls -la app/src/main/jniLibs/* || true
 

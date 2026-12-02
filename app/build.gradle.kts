@@ -29,7 +29,11 @@ android {
         versionName = "1.0.43"
 
         ndk {
-            abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+            // v1.0.44: armeabi-v7a WAJIB — APK tanpa lib/armeabi-v7a/
+            // ditolak installer di HP 32-bit (INSTALL_FAILED_NO_MATCHING_ABIS).
+            // Kasus nyata: Samsung Galaxy J1 Ace SM-J111F (Android 5.1.1)
+            // tidak bisa instal legacy v1.0.43 yang hanya arm64-v8a + x86_64.
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
         }
     }
 
