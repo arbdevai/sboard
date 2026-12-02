@@ -1133,3 +1133,50 @@
       Android 10 teman user (instal modern, updater v1.0.42 → v1.0.43).
       Landing page GitHub Pages (pilih APK sadar-UA) terverifikasi
       logikanya via node, belum dicek live di browser.
+
+  - **Entri 42 — v1.0.44 HOTFIX: legacy tidak bisa diinstal di HP 32-bit (2026-12-02):**
+    - **Insiden (laporan user 2026-12-02 ~15:41 WIB):** legacy v1.0.43
+      "gak terpasang" di Samsung Galaxy J1 Ace SM-J111F (Android 5.1.1,
+      Spreadtrum SC9830 = Cortex-A7 32-bit, ABI armeabi-v7a).
+    - **Penyebab (terverifikasi parent dari APK rilis langsung, aapt2 +
+      apksigner):** `native-code: 'arm64-v8a' 'x86_64'` SAJA — APK berisi
+      lib/ hanya untuk 64-bit (libsboard_core.so Rust +
+      libandroidx.graphics.path.so + libdatastore_shared_counter.so).
+      Installer Android menolak APK yang berisi native lib tapi tidak
+      ada yang cocok dengan ABI perangkat
+      (INSTALL_FAILED_NO_MATCHING_ABIS). minSdk 21 ADA dan v1 JAR
+      signing ADA — keduanya bukan penyebab. APK modern punya masalah
+      yang sama (HP Android 10 32-bit akan kena juga).
+    - **Perbaikan (commit 476f12a, CI 46843846681 SUCCESS):**
+      `rustup target add armv7-linux-androideabi` + `cargo ndk -t
+      arm64-v8a -t armeabi-v7a -t x86_64 --platform 21` di
+      .github/workflows/build-apk.yml, dan `abiFilters` tambah
+      "armeabi-v7a" di app/build.gradle.kts. Ketiga native lib ternyata
+      membawa .so armeabi-v7a dari AAR-nya masing-masing (tidak perlu
+      alternatif) — yang kurang hanya target Rust + filter ABI.
+      Diterapkan ke KEDUA varian (biaya satu target Rust tambahan).
+    - **Terverifikasi dari APK artefak CI run 46843846681 (bukan klaim):**
+      kedua APK `native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'` dan
+      lib/armeabi-v7a/ berisi ketiga .so; legacy minSdk 21, modern
+      minSdk 29; legacy v1 true + v2 true, modern v2 true.
+    - **Catatan signing:** APK modern v1=false (v1 JAR signing tidak ada)
+      — perilaku bawaan AGP, BUKAN cacat: AGP melewati v1 bila minSdk
+      >= 24 karena v1 hanya dibutuhkan API < 24. Modern (minSdk 29)
+      cukup v2. Legacy (minSdk 21) tetap v1+v2 seperti seharusnya.
+      Terverifikasi sama di APK rilis v1.0.43 maupun artefak CI v1.0.44.
+    - **Rilis v1.0.44 (commit 869c90b, CI 46844630293 SUCCESS):**
+      versionName 1.0.44 kedua flavor; versionCode modern 10044,
+      legacy 60044. Release
+      https://github.com/arbdevai/sboard/releases/tag/v1.0.44 terbit
+      (bukan draft/prerelease) dengan DUA aset, terverifikasi dari
+      berkas rilis langsung (aapt2 + apksigner + unzip -l):
+      `Sboard-v1.0.44.apk` 5.401.253 byte (modern, 10044, minSdk 29) +
+      `Sboard-v1.0.44-legacy.apk` 2.936.738 byte (legacy, 60044,
+      minSdk 21). Keduanya package `com.sahalos.sboard`,
+      native-code mencakup armeabi-v7a, ketiga .so ada di
+      lib/armeabi-v7a/, sertifikat SAMA dengan yang terdaftar di
+      Firebase (SHA-1 30:7B:E9:A3:... / SHA-256 E2:18:27:2A:...).
+    - **Belum terverifikasi (tugas user):** instal legacy v1.0.44 di
+      J1 Ace (ini yang gagal di v1.0.43) + keyboard, sign-in + sync,
+      updater; instal modern di HP Android 10 teman user (updater
+      v1.0.43 → v1.0.44).
