@@ -25,8 +25,8 @@ android {
         // lint NewApi di CI adalah penentu akhir.
         minSdk = 29
         targetSdk = 36
-        versionCode = 10046
-        versionName = "1.0.46"
+        versionCode = 10047
+        versionName = "1.0.47"
 
         ndk {
             // v1.0.44: armeabi-v7a WAJIB — APK tanpa lib/armeabi-v7a/
@@ -46,12 +46,12 @@ android {
     productFlavors {
         create("modern") {
             dimension = "api"
-            // minSdk 29 + versionCode 10046 dari defaultConfig.
+            // minSdk 29 + versionCode 10047 dari defaultConfig.
         }
         create("legacy") {
             dimension = "api"
             minSdk = 21
-            versionCode = 60046
+            versionCode = 60047
         }
     }
 
