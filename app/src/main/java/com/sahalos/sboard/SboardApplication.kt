@@ -24,9 +24,15 @@ class SboardApplication : Application() {
         // pemakaian pertama — tanpa ini log hanya hidup di memori.
         SyncLog.init(filesDir)
         if (FirebaseApp.getApps(this).isEmpty()) return
-        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-            PlayIntegrityAppCheckProviderFactory.getInstance()
-        )
+        // v1.0.43 Bag.3: App Check dilewati di flavor legacy — Play Integrity
+        // di HP API 21-22 dengan Play Services purba tidak andal mengambil
+        // token, dan enforcement RTDB sedang nonaktif sehingga melewatinya
+        // tidak membuka celah baru. Varian modern tidak berubah.
+        if (BuildConfig.FLAVOR != "legacy") {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                PlayIntegrityAppCheckProviderFactory.getInstance()
+            )
+        }
         FirebaseDatabase.getInstance().setPersistenceEnabled(true)
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -1569,7 +1570,15 @@ class SboardIME : InputMethodService(),
         if (!enableVibration) return
         vibrator?.let { v ->
             if (v.hasVibrator()) {
-                v.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+                // v1.0.43 Bag.3: VibrationEffect.createOneShot baru ada
+                // API 26 — di API 21-22 pakai vibrate(long) (deprecated
+                // tapi tetap jalan), kalau tidak keyboard crash di legacy.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.vibrate(18L)
+                }
             }
         }
     }

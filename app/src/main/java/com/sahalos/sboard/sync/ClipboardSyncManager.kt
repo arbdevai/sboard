@@ -52,7 +52,13 @@ data class SyncMemberInfo(
     val isOwner: Boolean,
     val isSelf: Boolean,
     /** Kunci publik RSA anggota (dipakai saat rotate kunci ruangan). */
-    val pubKey: String
+    val pubKey: String,
+    /**
+     * v1.0.43 Bag.3: true bila anggota adalah perangkat legacy (API < 23)
+     * yang hanya bisa dekripsi OAEP-SHA1 — owner wajib mengenkripsi kunci
+     * ruangan untuknya dengan OAEP-SHA1. Default false = modern (SHA-256).
+     */
+    val oaepSha1: Boolean = false
 )
 
 /** Info satu permintaan gabung untuk UI Pengaturan. */
@@ -61,7 +67,9 @@ data class SyncJoinRequestInfo(
     val email: String,
     val pubKey: String,
     val code: String,
-    val requestedAt: Long
+    val requestedAt: Long,
+    /** v1.0.43 Bag.3: sama seperti [SyncMemberInfo.oaepSha1]. */
+    val oaepSha1: Boolean = false
 )
 
 /** Info satu perangkat terdaftar untuk UI Pengaturan. */
@@ -538,7 +546,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             setStatus("Gagal membuat kunci perangkat.")
             return
         }
-        val encKey = ClipboardCrypto.encryptRoomKeyForMember(key, publicKey)
+        val encKey = ClipboardCrypto.encryptRoomKeyForMember(key, publicKey, keyStore.isLegacyCrypto())
         val now = System.currentTimeMillis()
         val email = auth.currentUser?.email ?: ""
         val meta = mapOf<String, Any>(
@@ -553,7 +561,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     "rooms/$roomId/members/$userUid" to mapOf<String, Any>(
                         "joinedAt" to now,
                         "email" to email,
-                        "pubKey" to pubKeyB64
+                        "pubKey" to pubKeyB64,
+                        "oaepSha1" to keyStore.isLegacyCrypto()
                     ),
                     "rooms/$roomId/keys/$userUid" to encKey,
                     "users/$userUid/rooms/$roomId" to true
@@ -594,7 +603,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     return@addOnSuccessListener
                 }
                 try {
-                    val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey)
+                    val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey, keyStore.isLegacyCrypto())
                     keyStore.storeRoomKey(roomId, key)
                     roomKey = key
                     SyncLog.log("Room", "Kunci ruangan dimuat dari server.")
@@ -801,7 +810,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 joinedAt = (child.child("joinedAt").value as? Number)?.toLong() ?: 0L,
                 isOwner = memberUid == owner,
                 isSelf = memberUid == userUid,
-                pubKey = child.child("pubKey").getValue(String::class.java) ?: ""
+                pubKey = child.child("pubKey").getValue(String::class.java) ?: "",
+                oaepSha1 = child.child("oaepSha1").getValue(Boolean::class.java) ?: false
             )
         }
         _uiState.update { state -> state.copy(members = members) }
@@ -815,7 +825,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 email = child.child("email").getValue(String::class.java) ?: requestUid,
                 pubKey = child.child("pubKey").getValue(String::class.java) ?: "",
                 code = child.child("code").getValue(String::class.java) ?: "",
-                requestedAt = (child.child("requestedAt").value as? Number)?.toLong() ?: 0L
+                requestedAt = (child.child("requestedAt").value as? Number)?.toLong() ?: 0L,
+                oaepSha1 = child.child("oaepSha1").getValue(Boolean::class.java) ?: false
             )
         }
         _uiState.update { state -> state.copy(joinRequests = requests) }
@@ -847,7 +858,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 val encB64 = snapshot.getValue(String::class.java) ?: return
                 val privateKey = keyStore.getDevicePrivateKey() ?: return
                 try {
-                    val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey)
+                    val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey, keyStore.isLegacyCrypto())
                     keyStore.storeRoomKey(roomId, key)
                     roomKey = key
                     pendingJoinRoomId = null
@@ -1137,7 +1148,11 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             "pubKey" to pubKeyB64,
             "requestedAt" to System.currentTimeMillis(),
             "code" to inviteCode,
-            "email" to email
+            "email" to email,
+            // v1.0.43 Bag.3: owner perlu tahu pemohon legacy (OAEP-SHA1) atau
+            // modern (OAEP-SHA256) supaya kunci ruangan dienkripsi dengan
+            // OAEP yang bisa dibuka pemohon. Rules mengizinkan child tambahan.
+            "oaepSha1" to keyStore.isLegacyCrypto()
         )
         database.getReference("rooms").child(roomId).child("joinRequests").child(userUid)
             .setValue(request)
@@ -1170,7 +1185,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             setStatus("Kunci publik pemohon tidak valid.")
             return
         }
-        val encKey = ClipboardCrypto.encryptRoomKeyForMember(key, publicKey)
+        val encKey = ClipboardCrypto.encryptRoomKeyForMember(key, publicKey, request.oaepSha1)
         val now = System.currentTimeMillis()
         // Catatan: entri users/{uid}/rooms TIDAK ditulis di sini — Rules hanya
         // mengizinkan tiap user menulis node users-nya sendiri. Invitee
@@ -1181,7 +1196,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             "rooms/$roomId/members/${request.uid}" to mapOf<String, Any>(
                 "joinedAt" to now,
                 "email" to request.email,
-                "pubKey" to request.pubKey
+                "pubKey" to request.pubKey,
+                "oaepSha1" to request.oaepSha1
             ),
             "rooms/$roomId/joinRequests/${request.uid}" to null
         )
@@ -1233,7 +1249,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             val memberPubKey = parsePublicKey(member.pubKey)
             if (memberPubKey != null) {
                 updates["rooms/$roomId/keys/${member.uid}"] =
-                    ClipboardCrypto.encryptRoomKeyForMember(newKey, memberPubKey)
+                    ClipboardCrypto.encryptRoomKeyForMember(newKey, memberPubKey, member.oaepSha1)
             }
         }
         updates["rooms/$roomId/members/$memberUid"] = null

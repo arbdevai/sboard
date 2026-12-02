@@ -1,14 +1,21 @@
 package com.sahalos.sboard.sync
 
 import android.content.Context
+import android.os.Build
+import android.security.KeyPairGeneratorSpec
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import java.math.BigInteger
 import java.security.KeyStore
+import java.security.SecureRandom
+import java.util.Calendar
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import javax.security.auth.x500.X500Principal
 
 /**
  * Penyimpanan kunci sinkronisasi di Android Keystore + SharedPreferences (v1.0.38).
@@ -21,6 +28,23 @@ import javax.crypto.spec.GCMParameterSpec
  *   harus bisa diekspor (untuk dikirim ke anggota baru), jadi tidak disimpan
  *   langsung sebagai kunci Keystore.
  *
+ * v1.0.43 Bag.3 — LEGACY (API 21-22):
+ * - `KeyGenParameterSpec` + `KeyProperties` baru ada API 23 — di API 21-22
+ *   class-nya tidak ada, jadi pasangan kunci RSA dibuat lewat
+ *   `KeyPairGeneratorSpec` (API 18+) dan kunci master AES TIDAK bisa
+ *   disimpan di Keystore (kunci AES Keystore baru API 23). Sebagai gantinya
+ *   kunci AES-256 acak dibuat di memori lalu DIBUNGKUS kunci publik RSA
+ *   perangkat (RSA/ECB/OAEPWithSHA-1AndMGF1Padding — OAEP-SHA256 baru
+ *   API 23) dan hasil bungkusannya disimpan di SharedPreferences.
+ * - Penurunan keamanan eksplisit di legacy: kunci master tidak lagi
+ *   non-exportable di Keystore (hanya terbungkus RSA Keystore — kunci
+ *   privat RSA-nya tetap tidak pernah keluar), dan pembungkusnya
+ *   OAEP-SHA1, bukan SHA-256. Ini satu-satunya jalan supaya sync jalan
+ *   di API 21-22 tanpa menyimpan kunci privat di luar Keystore.
+ * - Cabang legacy TIDAK BOLEH mereferensikan `KeyProperties` /
+ *   `KeyGenParameterSpec` (class tidak ada di API 21-22 — referensi saja
+ *   sudah NoClassDefFoundError); pakai literal "RSA"/"AES".
+ *
  * Semua kegagalan Keystore mengembalikan null/false dan dicatat di log,
  * tidak pernah melempar ke pemanggil (sync boleh mati, aplikasi tidak).
  */
@@ -32,12 +56,17 @@ class SyncKeyStore(context: Context) {
         private const val MASTER_KEY_ALIAS = "sboard_sync_master"
         private const val RSA_KEY_ALIAS = "sboard_sync_rsa"
         private const val PREFS_NAME = "sboard_sync_keys"
+        private const val MASTER_KEY_WRAPPED_PREF = "master_key_wrapped"
         private const val GCM_TAG_BITS = 128
         private const val GCM_IV_BYTES = 12
+        private const val RSA_OAEP_SHA1 = "RSA/ECB/OAEPWithSHA-1AndMGF1Padding"
     }
 
     private val appContext: Context = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** true di API < 23 — jalur kripto legacy (RSA KeyPairGeneratorSpec + OAEP-SHA1). */
+    internal fun isLegacyCrypto(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
 
     private fun loadKeyStore(): KeyStore? {
         return try {
@@ -52,6 +81,8 @@ class SyncKeyStore(context: Context) {
 
     private fun getOrCreateMasterKey(): SecretKey? {
         return try {
+            // v1.0.43 Bag.3: kunci AES Keystore baru ada API 23.
+            if (isLegacyCrypto()) return getOrCreateLegacyMasterKey()
             val keyStore = loadKeyStore() ?: return null
             if (keyStore.containsAlias(MASTER_KEY_ALIAS)) {
                 return keyStore.getKey(MASTER_KEY_ALIAS, null) as? SecretKey
@@ -74,6 +105,40 @@ class SyncKeyStore(context: Context) {
         }
     }
 
+    /**
+     * Kunci master legacy (API 21-22): kunci AES-256 acak yang dibungkus
+     * kunci publik RSA perangkat (OAEP-SHA1) dan disimpan di
+     * SharedPreferences. Kunci privat RSA-nya tetap di Keystore dan tidak
+     * pernah keluar — yang disimpan di luar Keystore hanyalah kunci AES
+     * dalam keadaan terenkripsi. Lihat KDoc class untuk penurunan keamanan.
+     */
+    private fun getOrCreateLegacyMasterKey(): SecretKey? {
+        val pair = getOrCreateDeviceKeyPair() ?: return null
+        val wrappedB64 = prefs.getString(MASTER_KEY_WRAPPED_PREF, null)
+        if (wrappedB64 != null) {
+            return try {
+                val cipher = Cipher.getInstance(RSA_OAEP_SHA1)
+                cipher.init(Cipher.DECRYPT_MODE, pair.private)
+                val raw = cipher.doFinal(ClipboardCrypto.decodeBase64(wrappedB64))
+                SecretKeySpec(raw, "AES")
+            } catch (e: Exception) {
+                Log.e(TAG, "Gagal membuka kunci master legacy: ${e.message}")
+                null
+            }
+        }
+        val raw = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        return try {
+            val cipher = Cipher.getInstance(RSA_OAEP_SHA1)
+            cipher.init(Cipher.ENCRYPT_MODE, pair.public)
+            val wrapped = cipher.doFinal(raw)
+            prefs.edit().putString(MASTER_KEY_WRAPPED_PREF, ClipboardCrypto.encodeBase64(wrapped)).apply()
+            SecretKeySpec(raw, "AES")
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal membuat kunci master legacy: ${e.message}")
+            null
+        }
+    }
+
     // ---- Pasangan kunci RSA perangkat ----
 
     /** Pasangan kunci RSA perangkat; dibuat sekali, dipakai selamanya. */
@@ -81,20 +146,24 @@ class SyncKeyStore(context: Context) {
         return try {
             val keyStore = loadKeyStore() ?: return null
             if (!keyStore.containsAlias(RSA_KEY_ALIAS)) {
-                val generator = java.security.KeyPairGenerator.getInstance(
-                    KeyProperties.KEY_ALGORITHM_RSA,
-                    ANDROID_KEYSTORE
-                )
-                generator.initialize(
-                    KeyGenParameterSpec.Builder(
-                        RSA_KEY_ALIAS,
-                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                if (isLegacyCrypto()) {
+                    createLegacyDeviceKeyPair()
+                } else {
+                    val generator = java.security.KeyPairGenerator.getInstance(
+                        KeyProperties.KEY_ALGORITHM_RSA,
+                        ANDROID_KEYSTORE
                     )
-                        .setDigests(KeyProperties.DIGEST_SHA256)
-                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
-                        .build()
-                )
-                generator.generateKeyPair()
+                    generator.initialize(
+                        KeyGenParameterSpec.Builder(
+                            RSA_KEY_ALIAS,
+                            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                        )
+                            .setDigests(KeyProperties.DIGEST_SHA256)
+                            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+                            .build()
+                    )
+                    generator.generateKeyPair()
+                }
             }
             val cert = keyStore.getCertificate(RSA_KEY_ALIAS) ?: return null
             val entry = keyStore.getEntry(RSA_KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry
@@ -104,6 +173,30 @@ class SyncKeyStore(context: Context) {
             Log.e(TAG, "Gagal membuat kunci RSA perangkat: ${e.message}")
             null
         }
+    }
+
+    /**
+     * Pasangan kunci RSA legacy (API 21-22): `KeyGenParameterSpec` baru ada
+     * API 23, jadi pakai `KeyPairGeneratorSpec` (API 18+). Kunci yang
+     * dihasilkan hanya bisa dipakai OAEP-SHA1 di API ini — itu sebabnya
+     * seluruh jalur kripto legacy memakai OAEP-SHA1. Cabang ini TIDAK
+     * mereferensikan `KeyProperties` (class tidak ada di API 21-22).
+     */
+    private fun createLegacyDeviceKeyPair() {
+        val start = Calendar.getInstance()
+        val end = Calendar.getInstance().apply { add(Calendar.YEAR, 25) }
+        val generator = java.security.KeyPairGenerator.getInstance("RSA", ANDROID_KEYSTORE)
+        generator.initialize(
+            KeyPairGeneratorSpec.Builder(appContext)
+                .setAlias(RSA_KEY_ALIAS)
+                .setSubject(X500Principal("CN=$RSA_KEY_ALIAS"))
+                .setSerialNumber(BigInteger.ONE)
+                .setStartDate(start.time)
+                .setEndDate(end.time)
+                .setKeySize(2048)
+                .build()
+        )
+        generator.generateKeyPair()
     }
 
     /** Kunci publik RSA perangkat (base64) untuk dikirim di join request. */

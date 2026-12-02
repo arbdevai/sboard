@@ -993,3 +993,45 @@
       **Pembuktian toolchain SELESAI: Kotlin 2.4.0 + Compose compiler
       2.4.0 BISA build runtime Compose 1.8.1 (legacy)** — risiko terbuka
       dari Bagian 0 tertutup, tidak perlu fallback modul/repo terpisah.
+
+  - **Entri 38 — v1.0.43 Bag.3: guard API + kripto legacy + App Check legacy dilewati (2026-12-02):**
+    - **Guard getar:** `SboardIME.triggerHaptic()` — `VibrationEffect.createOneShot`
+      (API 26) kini di-guard `SDK_INT >= O`, fallback `vibrate(18L)` di API < 26.
+      Satu-satunya pemakaian vibrate() di kode.
+    - **TEMUAN AUDIT YANG TERLEWAT di entri 34 (dua pelanggaran API > 22 lagi):**
+      (a) `java.util.Base64` baru ada API 26 — `ClipboardCrypto` (object init)
+      akan NoClassDefFoundError di API 21-22 saat pertama disentuh, sync
+      (dan apa pun yang menyentuh ClipboardCrypto) crash. Perbaikan: Base64
+      standar (RFC 4648) ditulis ulang murni Kotlin di ClipboardCrypto —
+      byte-identik dengan `java.util.Base64.getEncoder()` (tanpa
+      `android.util.Base64` supaya unit test JVM tetap jalan). Tes baru:
+      vektor RFC 4648 + bandingkan dengan java.util.Base64 di JVM + round-trip
+      acak + input invalid melempar.
+      (b) `KeyGenParameterSpec` + `KeyProperties` baru ada API 23 — jalur
+      pembuatan pasangan kunci RSA di `SyncKeyStore` juga akan
+      NoClassDefFoundError di API 21-22 (dan `catch (Exception)` tidak
+      menangkap Error). Perbaikan: di API < 23 pakai `KeyPairGeneratorSpec`
+      (API 18+). Cabang legacy TIDAK mereferensikan `KeyProperties` sama
+      sekali (pakai literal "RSA"/"AES").
+    - **Kripto legacy (O1):** master key AES Keystore tidak ada di API 21-22 →
+      kunci AES-256 acak dibungkus kunci publik RSA perangkat
+      (RSA/ECB/OAEPWithSHA-1AndMGF1Padding) dan hasil bungkusannya disimpan di
+      SharedPreferences (`master_key_wrapped`); kunci privat RSA tetap di
+      Keystore. `getOrCreateMasterKey()` tetap mengembalikan SecretKey, jadi
+      `storeRoomKey`/`getRoomKey` tidak berubah.
+    - **Pertukaran kunci ruangan legacy:** `ClipboardCrypto` dapat varian
+      OAEP-SHA1 (`encrypt/decryptRoomKey(..., useSha1)`; default false =
+      modern tetap SHA-256). Flag `oaepSha1` dibawa di join request +
+      members (dibaca/ditulis di `ClipboardSyncManager`: requestJoin,
+      approve, revoke/rotate, createPersonalRoom, fetchOwnRoomKey,
+      attachKeyListener). Rules ter-deploy MENGIZINKAN child tambahan
+      (hasChildren hanya mensyaratkan keberadaan, tanpa $other:false) —
+      TIDAK perlu ubah Rules. Penurunan keamanan OAEP-SHA1 dicatat eksplisit
+      di KDoc ClipboardCrypto + SyncKeyStore + STATE.md ini.
+    - **App Check:** `SboardApplication` melewati
+      `installAppCheckProviderFactory` bila `BuildConfig.FLAVOR == "legacy"`.
+      Modern tidak berubah. Enforcement RTDB nonaktif, jadi tidak ada celah
+      baru.
+    - **Yang TIDAK berubah:** perilaku modern (semua jalur legacy di-guard
+      SDK_INT < M / BuildConfig.FLAVOR), bentuk data RTDB lama (field baru
+      default false), Rules.
