@@ -148,7 +148,15 @@ class UpdateManager(private val context: Context) {
                 }
             }
 
-            val contentLength = targetConnection.contentLengthLong
+            // v1.0.43 Bag.4b: getContentLengthLong() baru ada API 24 — di
+            // API 21-23 pakai getContentLength() (Int, -1 kalau tidak
+            // diketahui; -1.toLong() = -1, cek `contentLength > 0` di bawah
+            // tetap benar untuk panjang yang tidak diketahui).
+            val contentLength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                targetConnection.contentLengthLong
+            } else {
+                targetConnection.contentLength.toLong()
+            }
             var totalRead = 0L
             targetConnection.inputStream.use { input ->
                 FileOutputStream(partFile).use { output ->
@@ -287,21 +295,42 @@ class UpdateManager(private val context: Context) {
      */
     private fun isSignedBySameKey(apkFile: File): Boolean {
         return try {
-            @Suppress("DEPRECATION")
-            val installedSigners = context.packageManager
-                .getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-                .signingInfo?.apkContentsSigners
-                ?.map { sha256(it.toByteArray()) }
-                ?.toSet().orEmpty()
-            @Suppress("DEPRECATION")
-            val archiveSigners = context.packageManager
-                .getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-                ?.signingInfo?.apkContentsSigners
-                ?.map { sha256(it.toByteArray()) }
-                ?.toSet().orEmpty()
+            val installedSigners = signerFingerprints(null)
+            val archiveSigners = signerFingerprints(apkFile)
             installedSigners.isNotEmpty() && installedSigners == archiveSigners
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Sidik jari SHA-256 sertifikat penandatangan — aplikasi terpasang
+     * ([apkFile] null) atau APK dari berkas.
+     * v1.0.43 Bag.4b: `PackageInfo.signingInfo` baru ada API 28 — di
+     * API 21-27 pakai `signatures` (deprecated tapi tetap jalan) + flag
+     * GET_SIGNATURES.
+     */
+    private fun signerFingerprints(apkFile: File?): Set<String> {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                val info = if (apkFile == null) {
+                    context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                } else {
+                    context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+                }
+                info?.signingInfo?.apkContentsSigners?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                val info = if (apkFile == null) {
+                    context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                } else {
+                    context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNATURES)
+                }
+                info?.signatures?.map { sha256(it.toByteArray()) }?.toSet().orEmpty()
+            }
+        } catch (e: Exception) {
+            emptySet()
         }
     }
 

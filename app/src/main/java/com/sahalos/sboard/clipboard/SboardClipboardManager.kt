@@ -3,6 +3,7 @@ package com.sahalos.sboard.clipboard
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.sahalos.sboard.model.ClipItem
 import kotlinx.coroutines.CoroutineScope
@@ -132,7 +133,13 @@ class SboardClipboardManager(private val context: Context) {
         val description = clip.description
 
         // Check if sensitive (e.g. password fields, EXTRA_IS_SENSITIVE)
+        // v1.0.43 Bag.4b: ClipDescription.getExtras() baru ada API 24 —
+        // di API 21-23 klip sensitif tidak bisa dideteksi (extra tidak
+        // ada), jadi dianggap tidak sensitif. Perilaku legacy: klip dari
+        // password manager di API 21-23 akan terekam di riwayat (tidak
+        // bisa dicegah tanpa API ini); teksnya tetap bisa di-paste.
         val isSensitive = description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
                 (description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
 
         if (clip.itemCount > 0) {

@@ -1078,3 +1078,27 @@
       5.1.1→legacy, 9→legacy, 10→modern, 14→modern, desktop→modern).
       Fallback hardcode v1.0.41 (modern saja) tidak diubah — tidak ada
       aset legacy v1.0.41. Teks LANGKAH 1 menyebut kedua nama berkas.
+
+  - **Entri 40 — v1.0.43 Bag.4b: 7 temuan NewApi legacy → NOL (2026-12-02):**
+    - **Asal temuan:** laporan lint legacy run Bag.4 (46834893910, artefak
+      lint akhirnya ter-upload berkat perbaikan path di Bag.4) menunjukkan
+      7 NewApi — gerbang yang wajib nol (entri 36). Modern: 0 NewApi.
+      (14 "error" di laporan = 7 NewApi + 2 AppLinkUrlError + 5 LongLogTag;
+      dua terakhir sudah ada sebelum flavor, di luar scope.)
+    - **Perbaikan:**
+      (1) `SboardClipboardManager.onPrimaryClipChanged`: `ClipDescription.
+      getExtras()` baru API 24 (+ `BaseBundle.getBoolean` API 22) → guard
+      `SDK_INT >= N`. Perilaku legacy: klip sensitif tidak bisa dideteksi
+      di API 21-23 (extra tidak ada) → akan terekam di riwayat; dicatat
+      eksplisit di komentar kode.
+      (2) `UpdateManager.downloadApk`: `URLConnection.getContentLengthLong`
+      baru API 24 → `getContentLength().toLong()` di API < 24.
+      (3) `UpdateManager.isSignedBySameKey`: `PackageInfo.signingInfo` +
+      `SigningInfo.apkContentsSigners` baru API 28 → helper baru
+      `signerFingerprints(apkFile?)` yang di API < 28 memakai
+      `signatures` + `GET_SIGNATURES` (deprecated tapi jalan).
+      Tanpa ini, ketiganya NoSuchMethod/NoSuchField di API 21-23/27:
+      (1) crash tiap clipboard berubah, (2) updater gagal unduh,
+      (3) updater menolak semua APK (fail-closed).
+    - **Yang TIDAK diubah:** perilaku modern (semua jalur baru di-guard
+      SDK_INT), AppLinkUrlError + LongLogTag (sudah ada, di luar scope).
