@@ -15,7 +15,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # v1.0.43 Bag.2: dua flavor (modern + legacy) → build lebih lama.
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -101,18 +102,24 @@ jobs:
           cd ..
           ls -la app/src/main/jniLibs/* || true
 
+      # v1.0.43 Bag.2: unit test per varian (modern + legacy).
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --build-cache --parallel
+        run: ./gradlew testModernDebugUnitTest testLegacyDebugUnitTest --build-cache --parallel
 
+      # v1.0.43 Bag.2: lint per varian. NewApi varian legacy adalah gerbang
+      # (laporan dibaca tiap push; abortOnError tetap false — lihat
+      # app/build.gradle.kts — tapi temuan NewApi legacy WAJIB nol).
       - name: Run Android lint
-        run: ./gradlew lintRelease --build-cache
+        run: ./gradlew lintModernRelease lintLegacyRelease --build-cache
 
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sboard-lint-${{ github.sha }}
-          path: app/build/reports/lint-results-release.html
+          path: |
+            app/build/reports/lint-results-modern-release.html
+            app/build/reports/lint-results-legacy-release.html
           if-no-files-found: warn
           retention-days: 14
 
@@ -126,19 +133,20 @@ jobs:
             chmod 600 "$RUNNER_TEMP/signing/release.keystore"
           fi
 
+      # v1.0.43 Bag.2: build KEDUA flavor (modern + legacy).
       - name: Build signed release APK
         env:
           RELEASE_KEYSTORE: ${{ runner.temp }}/signing/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --build-cache --parallel --stacktrace
+        run: ./gradlew assembleModernRelease assembleLegacyRelease --build-cache --parallel --stacktrace
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: sboard-release-${{ github.sha }}
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/*/release/*.apk
           if-no-files-found: error
           retention-days: 14
 

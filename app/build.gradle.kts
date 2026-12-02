@@ -33,6 +33,24 @@ android {
         }
     }
 
+    // v1.0.43 Bag.2: product flavors — modern (saat ini, minSdk 29) +
+    // legacy (Android 5, minSdk 21). applicationId + sertifikat rilis
+    // SAMA di kedua flavor. versionCode legacy = modern + 50000.
+    // BuildConfig.FLAVOR ("modern"/"legacy") dipakai kode untuk perilaku
+    // yang beda per flavor (mis. App Check di legacy dilewati, Bag.3).
+    flavorDimensions.add("api")
+    productFlavors {
+        create("modern") {
+            dimension = "api"
+            // minSdk 29 + versionCode 10042 dari defaultConfig.
+        }
+        create("legacy") {
+            dimension = "api"
+            minSdk = 21
+            versionCode = 60042
+        }
+    }
+
     // v1.0.35: lint jalan di CI sebagai laporan, bukan gerbang rilis —
     // abortOnError=false supaya temuan lint lama tidak memblokir rilis.
     lint {
@@ -95,13 +113,21 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
+    // v1.0.43 Bag.2: versi berbeda per flavor — activity-compose dan
+    // lifecycle-runtime-compose punya versi tertulis di katalog.
+    modernImplementation(libs.androidx.activity.compose)
+    legacyImplementation(libs.androidx.activity.compose.legacy)
+    // BOM Compose per flavor: modern 2026.11.01 (UI 1.13.0), legacy
+    // 2025.05.00 (UI 1.8.1). Library Compose tanpa versi di bawah ini
+    // di-resolve dari BOM masing-masing varian.
+    modernImplementation(platform(libs.androidx.compose.bom))
+    legacyImplementation(platform(libs.androidx.compose.bom.legacy))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.lifecycle.runtime.compose)
+    modernImplementation(libs.androidx.lifecycle.runtime.compose)
+    legacyImplementation(libs.androidx.lifecycle.runtime.compose.legacy)
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.emoji2)
@@ -109,12 +135,19 @@ dependencies {
     // v1.0.38: sinkronisasi clipboard multi-perangkat (Firebase Spark).
     // google-services.json di-inject CI dari secret GOOGLE_SERVICES_JSON,
     // tidak pernah di-commit (lihat .gitignore).
-    implementation(platform(libs.firebase.bom))
+    // BOM Firebase per flavor: modern 35.2.0 (auth 25.0.0), legacy 32.8.0
+    // (auth 22.3.1). Library Firebase tanpa versi di-resolve dari BOM
+    // masing-masing varian.
+    modernImplementation(platform(libs.firebase.bom))
+    legacyImplementation(platform(libs.firebase.bom.legacy))
     implementation(libs.firebase.database)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.play.services.auth)
 
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    // ui-tooling versi mengikuti BOM masing-masing varian (1.13.0 modern,
+    // 1.8.1 legacy) — karena itu per flavor, bukan debugImplementation.
+    modernDebugImplementation(libs.androidx.compose.ui.tooling)
+    legacyDebugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

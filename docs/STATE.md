@@ -910,3 +910,39 @@
       aman di 29. Tidak ada java.time, NotificationChannel,
       WindowInsetsController, SplashScreen, POST_NOTIFICATIONS, atau
       pemakaian API 30+ lain. Lint NewApi di CI adalah penentu akhir.
+
+  - **Entri 36 — v1.0.43 Bag.2: skeleton flavor modern + legacy (2026-12-02):**
+    - Product flavors `modern` + `legacy` (dimensi `api`) di
+      app/build.gradle.kts. applicationId + sertifikat rilis SAMA.
+      modern: minSdk 29, versionCode dari defaultConfig. legacy:
+      minSdk 21, versionCode = modern + 50000 (60042 saat ini).
+    - Dependensi per flavor (gradle/libs.versions.toml): Compose BOM
+      modern 2026.11.01 / legacy 2025.05.00; Firebase BOM modern 35.2.0
+      / legacy 32.8.0; activity-compose modern 1.11.0 / legacy 1.9.3;
+      lifecycle-runtime-compose modern 2.9.4 / legacy 2.8.7. Library
+      tanpa versi (ui, material3, firebase-*, ui-tooling-preview)
+      di-resolve dari BOM masing-masing varian. ui-tooling debug juga
+      per flavor (modernDebug/legacyDebugImplementation) supaya
+      versinya mengikuti BOM varian. play-services-auth, core-ktx,
+      datastore, emoji2, serialization TIDAK di-downgrade (sama kedua
+      flavor). Kotlin TETAP 2.4.0 + Compose compiler 2.4.0 untuk kedua
+      varian (AGP 9.1.1 menuntut KGP >= 2.2.10) — CI Bag.2 ini adalah
+      PEMBUKTIAN apakah compiler 2.4.0 bisa dipakai dengan runtime
+      Compose 1.8.1; bila gagal karena ketidakcocokan compiler/runtime,
+      BERHENTI dan laporkan ke parent, jangan jalan pintas.
+    - CI (.github/workflows/build-apk.yml): timeout 25 -> 40 menit;
+      unit test `testModernDebugUnitTest` + `testLegacyDebugUnitTest`;
+      lint `lintModernRelease` + `lintLegacyRelease` (laporan keduanya
+      di-upload); build `assembleModernRelease` +
+      `assembleLegacyRelease`; artefak APK dari
+      `app/build/outputs/apk/*/release/*.apk`. Lint NewApi varian
+      legacy WAJIB nol (dibaca tiap push; abortOnError tetap false).
+    - BELUM dikerjakan (Bagian 5): langkah rilis "Rename APK with
+      version" + "Publish tagged release" masih berasumsi satu APK di
+      `app/build/outputs/apk/release/` — wajib dibuat sadar-flavor
+      sebelum rilis v1.0.43 (dua aset: Sboard-vX.Y.Z.apk +
+      Sboard-vX.Y.Z-legacy.apk).
+    - Pelajaran: `verify_kotlin_syntax.py` mendeteksi KSP lewat
+      substring "ksp" di file gradle — kata Indonesia "eksplisit"
+      memicu false positive. Hindari kata itu di komentar file
+      gradle; pakai "tertulis" sebagai gantinya.
