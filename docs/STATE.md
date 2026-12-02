@@ -1558,3 +1558,28 @@
       `createPersonalRoom`/`repairPersonalRoom`) meneruskan flag ini
       sebagai `isLegacyMember` ke `encryptRoomKeyForMember` — tanpa
       perubahan kode di tempat-tempat itu, artinya otomatis ikut berubah.
+  - **Entri 53 — v1.0.48 RILIS (2026-12-02):**
+    - **Per bagian (commit + push + CI masing-masing):** Bag.1 kripto inti
+      (`0988f7a`, CI 46886473134 SUCCESS) — dekripsi legacy PKCS#1 v1.5
+      tanpa provider + migrasi master key + tes; Bag.2 jalur re-key
+      (`0fea8ae`, CI 46888053591 SUCCESS) — requestJoin ulang berbatas +
+      loop guard + redefinisi `oaepSha1`; Bag.3 rilis (`dca8441`
+      "Release v1.0.48", CI 46889400695 SUCCESS). Catatan proses: poll CI
+      Bag.3 sempat terputus restart runtime di tengah jalan — dipulihkan
+      dengan poll ulang terhadap run yang sama (46889400695), TIDAK ada
+      push yang diulang.
+    - **Rilis:** https://github.com/arbdevai/sboard/releases/tag/v1.0.48 —
+      modern 10048 (5.417.641 byte) + legacy 60048 (2.940.253 byte).
+      Terverifikasi dari APK yang diunduh: minSdk 29 modern / 21 legacy,
+      native-code mencakup armeabi-v7a di kedua APK (ketiga .so ada di
+      lib/armeabi-v7a/), sertifikat cocok dengan yang terdaftar di
+      Firebase (SHA-1 30:7B:E9:A3:...:1A:6E, SHA-256 E2:18:27:2A:...:4D).
+    - **Yang TIDAK berubah:** jalur modern (OAEP-SHA256), Rules Firebase,
+      enkripsi klip AES-GCM.
+    - **Verifikasi user (pending):** update KEDUA HP ke v1.0.48 → di J1
+      Ace log harus menunjukkan kunci ruangan berhasil dibuka (tidak ada
+      lagi "private exponent cannot be extracted") → room aktif → copy
+      teks di satu HP muncul di HP satunya. Bila owner masih v1.0.47 saat
+      J1 Ace meminta kunci baru, J1 Ace berhenti setelah 3 percobaan
+      dengan status yang meminta owner update dulu; satu ketukan Gabung
+      setelah owner update menyelesaikan alur.
