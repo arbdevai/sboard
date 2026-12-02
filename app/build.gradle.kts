@@ -17,10 +17,16 @@ android {
 
     defaultConfig {
         applicationId = "com.sahalos.sboard"
-        minSdk = 30
+        // v1.0.42: minSdk 30 → 29 (Android 10, buat HP teman user).
+        // Lantai dependensi = API 24 (Compose 1.13, Material3 1.5,
+        // firebase-auth 25, firebase-database 23 semua minSdk 24), jadi
+        // tidak butuh downgrade library. Satu-satunya API 26+ di kode,
+        // VibrationEffect.createOneShot (SboardIME.kt:1572), aman di 29;
+        // lint NewApi di CI adalah penentu akhir.
+        minSdk = 29
         targetSdk = 36
-        versionCode = 10041
-        versionName = "1.0.41"
+        versionCode = 10042
+        versionName = "1.0.42"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "x86_64"))

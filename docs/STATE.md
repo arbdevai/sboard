@@ -895,3 +895,18 @@
       (2) minSdk legacy 21 (rekomendasi: mencakup 5.0 + 5.1.1, tanpa
       biaya tambahan) vs 22; (3) skema versionCode +50000 & nama
       `-legacy`; (4) App Check di legacy: lewati vs pertahankan.
+
+  - **Entri 35 — v1.0.42: minSdk modern 30 → 29 (Bagian 1, 2026-12-02):**
+    - Keputusan user (2026-12-02 ~13:31 WIB): varian UTAMA turun ke
+      Android 10 (API 29) supaya HP teman user bisa pakai. BUKAN turun
+      minSdk global — flavor legacy Android 5 (Bagian 2-5) tetap jalan
+      terpisah setelah ini.
+    - Perubahan: `minSdk = 29` di app/build.gradle.kts (targetSdk tetap
+      36, compileSdk tetap 37.1). Tidak ada downgrade dependensi —
+      lantai dependensi = API 24, jadi 29 aman dari sisi library.
+    - Audit API 30+: tidak ada @RequiresApi/@TargetApi di kode;
+      satu-satunya pemakaian API di atas 26 adalah
+      VibrationEffect.createOneShot (API 26) di SboardIME.kt:1572 —
+      aman di 29. Tidak ada java.time, NotificationChannel,
+      WindowInsetsController, SplashScreen, POST_NOTIFICATIONS, atau
+      pemakaian API 30+ lain. Lint NewApi di CI adalah penentu akhir.
