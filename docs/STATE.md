@@ -1180,3 +1180,30 @@
       J1 Ace (ini yang gagal di v1.0.43) + keyboard, sign-in + sync,
       updater; instal modern di HP Android 10 teman user (updater
       v1.0.43 → v1.0.44).
+  - **Entri 43 — Redesign landing page + update konten v1.0.44 (2026-12-02):**
+    - **Latar:** user memilih "Redesain tampilannya juga" — isi
+      `docs/index.html` sudah basi (fallback unduh v1.0.41, fitur
+      nyebut v1.0.35, riwayat rilis berhenti di v1.0.35 sebagai
+      TERBARU, ukuran APK ±3,2 MB, syarat Android 11).
+    - **Desain:** aksen amber (#b97a08/#ffb224) diganti aksen biru
+      aplikasi dari `ui/theme/Color.kt` (#1A73E8 terang / #60A5FA
+      gelap); mode gelap halaman kini solid black #000000 dengan
+      panel #121212 (mengikuti Settings v1.0.41); tambah kicker
+      section, pill eyebrow "Versi terbaru v1.0.44" di hero, kartu
+      varian modern vs legacy. Demo keyboard interaktif dan logika
+      tombol unduh sadar-API (Bag.4 v1.0.43) TIDAK diubah — hanya
+      fallback-nya. Tanpa framework berat, tetap satu file.
+    - **Konten:** semua versi → v1.0.44 (fallback unduh modern +
+      legacy, meta description, hero, kotak unduh, komentar JS);
+      fitur +3 kartu (sinkronisasi clipboard, Pengaturan 8 kategori,
+      varian legacy); seksi baru "Varian Legacy (Android 5–9)" +
+      link nav; riwayat rilis kini v1.0.44 TERBARU, v1.0.43, v1.0.42,
+      v1.0.41, v1.0.40 (v1.0.36 TIDAK ditampilkan — versi itu salah
+      mengunci tema dan tidak boleh dipakai); ukuran APK modern
+      ±5,4 MB, legacy ±2,9 MB; syarat Android 10+ (legacy 5+).
+    - **Verifikasi lokal (bukan klaim):** grep `v1.0.41|v1.0.35|
+      v1.0.36|3,2 MB` = 0 (sisa satu `v1.0.41` di entri riwayat
+      rilis — konteks historis yang benar); tag HTML seimbang
+      (html.parser, 0 error); semua id yang dipakai JS ada; kedua
+      blok `<script>` lolos `node --check`; `js-download`,
+      `needsLegacyApk`, `releases/latest`, `applyRelease` utuh.

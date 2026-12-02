@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Sboard — keyboard Android berbahasa Indonesia yang ringan (±3,2 MB), cepat, dan privat. Tanpa akun, tanpa iklan, tanpa pelacakan." />
+    <meta name="description" content="Sboard — keyboard Android berbahasa Indonesia yang ringan, cepat, dan privat. Tanpa akun, tanpa iklan, tanpa pelacakan. Android 10 ke atas, varian legacy untuk Android 5–9." />
     <link rel="icon" href="data:," />
     <title>Sboard — Keyboard Android Ringan</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,17 +13,17 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #eef0f2;
+        --bg: #f1f3f4;
         --bg-raise: #ffffff;
         --panel: #ffffff;
-        --ink: #14161a;
+        --ink: #202124;
         --ink-soft: #454b54;
-        --ink-faint: #6d747e;
+        --ink-faint: #5f6368;
         --line: #d9dce1;
-        --accent: #b97a08;
-        --accent-strong: #9a6503;
+        --accent: #1a73e8;
+        --accent-strong: #1557b0;
         --accent-ink: #ffffff;
-        --accent-soft: #fdf3dd;
+        --accent-soft: #e8f0fe;
         --key: #ffffff;
         --key-edge: #ccd0d7;
         --key-shadow: #b9bec7;
@@ -38,17 +38,17 @@
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0c0d10;
-          --bg-raise: #121317;
-          --panel: #15171c;
+          --bg: #000000;
+          --bg-raise: #121212;
+          --panel: #121212;
           --ink: #f2f3f5;
           --ink-soft: #b7bcc4;
-          --ink-faint: #828a95;
-          --line: #262a31;
-          --accent: #ffb224;
-          --accent-strong: #ffc95e;
-          --accent-ink: #1a1405;
-          --accent-soft: #2a2110;
+          --ink-faint: #9ca3af;
+          --line: #262626;
+          --accent: #60a5fa;
+          --accent-strong: #8ab4f8;
+          --accent-ink: #0b1220;
+          --accent-soft: #16233a;
           --key: #23262d;
           --key-edge: #343943;
           --key-shadow: #0a0b0d;
@@ -302,6 +302,27 @@
       .foot a:hover { color: var(--accent-strong); }
       .foot .sp { margin-left: auto; }
       @media (max-width: 640px) { .foot .sp { margin-left: 0; } }
+
+      /* ---------- redesign v1.0.44: kicker, eyebrow, kartu varian ---------- */
+      .kicker {
+        font-size: 13px; font-weight: 700; letter-spacing: 0.09em;
+        text-transform: uppercase; color: var(--accent-strong); margin-bottom: 8px;
+      }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--accent-soft); color: var(--accent-strong);
+        font-weight: 700; font-size: 13.5px;
+        padding: 6px 13px; border-radius: 999px; margin-bottom: 16px;
+      }
+      .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+      .vgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 760px) { .vgrid { grid-template-columns: 1fr; } }
+      .vcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+      .vcard h3 { font-size: 18px; font-weight: 700; margin-bottom: 3px; }
+      .vcard .vtag { font-size: 13.5px; color: var(--ink-faint); margin-bottom: 13px; }
+      .vcard ul { margin: 0; padding-left: 18px; color: var(--ink-soft); font-size: 15px; }
+      .vcard li + li { margin-top: 5px; }
+      .vcard .mono { font-size: 13.5px; }
     </style>
   </head>
   <body>
@@ -312,6 +333,7 @@
           <a href="#fitur">Fitur</a>
           <a href="#privasi">Privasi</a>
           <a href="#instal">Cara Pasang</a>
+          <a href="#legacy">Legacy</a>
           <a href="#rilis">Rilis</a>
           <a class="cta" href="#unduh">Unduh</a>
         </nav>
@@ -323,18 +345,19 @@
       <div class="hero">
         <div class="wrap hero-grid">
           <div>
+            <p class="eyebrow"><span class="dot"></span>Versi terbaru v1.0.44 · dua varian APK</p>
             <h1>Keyboard Android yang <span class="hl">ringan</span>, cepat, dan jaga privasi.</h1>
-            <p class="lede">Sboard adalah keyboard berbahasa Indonesia seukuran ±3,2 MB. Tanpa akun, tanpa iklan, tanpa pelacakan — kamus, pintasan, dan klipmu tersimpan di HP-mu sendiri, bukan di server orang.</p>
+            <p class="lede">Sboard adalah keyboard berbahasa Indonesia dengan APK ±5,4 MB — dan varian legacy ±2,9 MB buat HP Android 5–9. Tanpa akun, tanpa iklan, tanpa pelacakan — kamus, pintasan, dan klipmu tersimpan di HP-mu sendiri, bukan di server orang.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary js-download" data-label-prefix="Unduh " href="https://github.com/arbdevai/sboard/releases/download/v1.0.41/Sboard-v1.0.41.apk">
+              <a class="btn btn-primary js-download" data-label-prefix="Unduh " href="https://github.com/arbdevai/sboard/releases/download/v1.0.44/Sboard-v1.0.44.apk">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
-                <span class="dl-btn-text">Unduh v1.0.41</span>
+                <span class="dl-btn-text">Unduh v1.0.44</span>
               </a>
               <a class="btn btn-ghost" href="https://github.com/arbdevai/sboard" target="_blank" rel="noopener">Lihat di GitHub</a>
             </div>
-            <p class="hero-note">APK ±3,2 MB · Android 11 ke atas · Gratis, tanpa iklan</p>
+            <p class="hero-note">APK ±5,4 MB · Android 10 ke atas · varian legacy Android 5–9 · Gratis, tanpa iklan</p>
             <div class="stats">
-              <div class="stat"><b>±3,2 MB</b><span>Ukuran APK rilis</span></div>
+              <div class="stat"><b>2</b><span>Varian APK · modern &amp; legacy</span></div>
               <div class="stat"><b>0</b><span>Iklan &amp; pelacak</span></div>
               <div class="stat"><b>100%</b><span>Data ketikan offline</span></div>
               <div class="stat"><b>∞</b><span>Riwayat papan klip</span></div>
@@ -393,8 +416,9 @@
       <section id="fitur">
         <div class="wrap">
           <div class="sec-head">
+            <p class="kicker">Fitur</p>
             <h2>Fitur yang kepakai tiap hari</h2>
-            <p>Bukan daftar pajangan — ini yang benar-benar jalan di Sboard v1.0.35.</p>
+            <p>Bukan daftar pajangan — ini yang benar-benar jalan di Sboard v1.0.44.</p>
           </div>
           <div class="features">
             <article class="feat">
@@ -410,7 +434,7 @@
             <article class="feat">
               <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg></div>
               <h3>Ukuran per orientasi</h3>
-              <p>Tinggi keyboard dan jarak bawah disimpan terpisah untuk potret dan lanskap. Kecilkan di lanskap, potretmu tidak ikut mengecil — bug lama yang akhirnya beres di v1.0.35.</p>
+              <p>Tinggi keyboard dan jarak bawah disimpan terpisah untuk potret dan lanskap. Kecilkan di lanskap, potretmu tidak ikut mengecil.</p>
             </article>
             <article class="feat">
               <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
@@ -442,6 +466,21 @@
               <h3>Log crash lokal</h3>
               <p>Kalau keyboard crash, rinciannya tersimpan di HP dan bisa dilihat, dibagikan, atau dihapus dari Pengaturan. Tidak ada pengiriman diam-diam ke server mana pun.</p>
             </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+              <h3>Sinkronisasi clipboard</h3>
+              <p>Salin di satu HP, tempel di HP lain secara real-time. Teks saja, enkripsi end-to-end AES-256-GCM, kedaluwarsa 1 jam. Masuk dengan Google, undang akun lain dengan kode invite 8 karakter.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+              <h3>Pengaturan 8 kategori</h3>
+              <p>Pengaturan terbagi 8 halaman kategori — Tampilan, Clipboard, Sinkronisasi, dan lainnya — plus satu log terpadu (log sinkronisasi + crash) yang bisa disalin, dibagikan, atau dihapus. Mode gelapnya solid black, tanpa tombol back.</p>
+            </article>
+            <article class="feat">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg></div>
+              <h3>Varian legacy Android 5</h3>
+              <p>Buat HP Android 5–9, termasuk prosesor 32-bit. Fiturnya sama dengan varian modern — tombol unduh di halaman ini otomatis memilih yang cocok dengan HP kamu.</p>
+            </article>
           </div>
         </div>
       </section>
@@ -450,6 +489,7 @@
       <section id="privasi">
         <div class="wrap">
           <div class="sec-head">
+            <p class="kicker">Privasi</p>
             <h2>Privat secara desain, bukan janji</h2>
             <p>Keyboard melihat semua yang kamu ketik — kata sandi, chat, nomor rekening. Sboard dibuat supaya tidak ada satu pun yang perlu kamu percayakan ke server.</p>
           </div>
@@ -482,11 +522,12 @@
       <section id="instal">
         <div class="wrap">
           <div class="sec-head">
+            <p class="kicker">Cara Pasang</p>
             <h2>Pasang dalam semenit</h2>
             <p>Sboard didistribusikan sebagai APK langsung dari GitHub Releases — tidak lewat Play Store.</p>
           </div>
           <div class="steps">
-            <div class="step"><span class="n">LANGKAH 1</span><h3>Unduh APK</h3><p>Ambil APK rilis terbaru (±3,2 MB) dari tombol unduh di halaman ini. Berkas rilis kini bernama sesuai versi: <span class="mono">Sboard-vX.Y.Z.apk</span> buat Android 10 ke atas, <span class="mono">Sboard-vX.Y.Z-legacy.apk</span> buat Android 5–9. Tombol unduh otomatis memilih yang cocok dengan HP kamu.</p></div>
+            <div class="step"><span class="n">LANGKAH 1</span><h3>Unduh APK</h3><p>Ambil APK rilis terbaru (modern ±5,4 MB, legacy ±2,9 MB) dari tombol unduh di halaman ini. Berkas rilis kini bernama sesuai versi: <span class="mono">Sboard-vX.Y.Z.apk</span> buat Android 10 ke atas, <span class="mono">Sboard-vX.Y.Z-legacy.apk</span> buat Android 5–9. Tombol unduh otomatis memilih yang cocok dengan HP kamu.</p></div>
             <div class="step"><span class="n">LANGKAH 2</span><h3>Pasang</h3><p>Buka berkasnya dan izinkan “sumber tidak dikenal” untuk Sboard bila Android memintanya.</p></div>
             <div class="step"><span class="n">LANGKAH 3</span><h3>Aktifkan</h3><p>Buka aplikasi Sboard, ketuk <b>Aktifkan</b>, lalu pilih Sboard di daftar keyboard.</p></div>
             <div class="step"><span class="n">LANGKAH 4</span><h3>Jadikan default</h3><p>Ketuk <b>Pilih Default</b>, dan selesai. Ukuran, tema, dan fitur lain diatur dari aplikasi Sboard.</p></div>
@@ -494,37 +535,82 @@
         </div>
       </section>
 
+      <!-- ================= LEGACY ================= -->
+      <section id="legacy">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="kicker">Varian Legacy</p>
+            <h2>HP lama tetap kebagian</h2>
+            <p>Sejak v1.0.43, setiap rilis Sboard terbit dalam dua varian. Pilih yang cocok dengan Android di HP kamu — tombol unduh di halaman ini memilihnya otomatis.</p>
+          </div>
+          <div class="vgrid">
+            <div class="vcard">
+              <h3>Modern</h3>
+              <p class="vtag">Android 10 ke atas · API 29+</p>
+              <ul>
+                <li>Berkas: <span class="mono">Sboard-vX.Y.Z.apk</span> (±5,4 MB)</li>
+                <li>Library terbaru — Compose 1.13 dan Firebase BoM 35.2.0</li>
+                <li>Untuk HP Android 10, 11, sampai yang terbaru</li>
+              </ul>
+            </div>
+            <div class="vcard">
+              <h3>Legacy</h3>
+              <p class="vtag">Android 5.0–9 · API 21–28</p>
+              <ul>
+                <li>Berkas: <span class="mono">Sboard-vX.Y.Z-legacy.apk</span> (±2,9 MB)</li>
+                <li>Buat HP lama, mis. Samsung Galaxy J1 Ace (Android 5.1.1)</li>
+                <li>Dukungan prosesor 32-bit (armeabi-v7a) sejak v1.0.44</li>
+                <li>Fitur sama, termasuk sinkronisasi clipboard — di API 21–22 kunci AES dibungkus RSA-2048</li>
+              </ul>
+            </div>
+          </div>
+          <p class="demo-caption" style="margin-top: 14px;">Pembaruan dalam aplikasi juga mengikuti varian yang terpasang: HP dengan varian legacy hanya ditawari APK legacy, begitu pula sebaliknya. Batasan yang diketahui: deteksi klip sensitif tidak bekerja di API 21–23.</p>
+        </div>
+      </section>
+
       <!-- ================= RILIS ================= -->
       <section id="rilis">
         <div class="wrap">
           <div class="sec-head">
+            <p class="kicker">Rilis</p>
             <h2>Riwayat rilis terakhir</h2>
             <p>Catatan lengkap tiap versi ada di <a href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
           </div>
           <div class="rel">
             <div class="rel-item">
-              <div class="rel-ver">v1.0.35<br /><span class="tag">TERBARU</span></div>
+              <div class="rel-ver">v1.0.44<br /><span class="tag">TERBARU</span></div>
               <ul>
-                <li>Ukuran keyboard per orientasi — potret dan lanskap disimpan terpisah.</li>
-                <li>Cadangan &amp; pulihkan: kamus, pintasan, klip, dan pengaturan ke satu berkas JSON (impor bersifat gabung).</li>
-                <li>Log crash lokal di Pengaturan — bisa dilihat, dibagikan, dihapus.</li>
-                <li>Updater kini memverifikasi tanda tangan APK, bukan hanya nama paket.</li>
+                <li>Dukungan prosesor 32-bit (armeabi-v7a) — APK legacy kini terpasang di Samsung Galaxy J1 Ace.</li>
+                <li>Build Rust kini tiga target: arm64-v8a, armeabi-v7a, x86_64.</li>
+                <li>APK modern ±5,4 MB, legacy ±2,9 MB.</li>
               </ul>
             </div>
             <div class="rel-item">
-              <div class="rel-ver">v1.0.34</div>
+              <div class="rel-ver">v1.0.43</div>
               <ul>
-                <li>APK menyusut dari 43,5 MB menjadi ±3,2 MB (R8 + shrink resources).</li>
-                <li>Saran kata diperbaiki — typo sekali ketik tidak langsung jadi saran.</li>
-                <li>Karakter spesial pindah jadi long-press di baris QWERTY saat baris angka aktif; simbol <span class="mono">=</span> ditambahkan.</li>
-                <li>Batas 40 klip dihapus — papan klip benar-benar tanpa batas.</li>
+                <li>Varian legacy lahir: Android 5.0 (API 21) ke atas, dua APK per rilis.</li>
+                <li>Sinkronisasi clipboard tetap jalan di legacy — kunci AES dibungkus RSA-2048 di API 21–22.</li>
+                <li>Updater dan halaman ini memilih APK sesuai perangkat.</li>
               </ul>
             </div>
             <div class="rel-item">
-              <div class="rel-ver">v1.0.33</div>
+              <div class="rel-ver">v1.0.42</div>
               <ul>
-                <li>Perbaikan paste ganda pada <kbd>Ctrl</kbd>+<kbd>V</kbd> dan undo ganda.</li>
-                <li>Penghapusan tukar huruf diam-diam di tepi tombol yang menyebabkan typo.</li>
+                <li>MinSdk varian modern turun ke Android 10 (API 29).</li>
+              </ul>
+            </div>
+            <div class="rel-item">
+              <div class="rel-ver">v1.0.41</div>
+              <ul>
+                <li>Pengaturan mode gelap kini solid black dengan garis tepi halus.</li>
+                <li>Tombol back dihapus dari Pengaturan — kembali pakai tombol back sistem.</li>
+              </ul>
+            </div>
+            <div class="rel-item">
+              <div class="rel-ver">v1.0.40</div>
+              <ul>
+                <li>Pengaturan dirombak jadi 8 halaman kategori + satu log terpadu (sinkronisasi + crash).</li>
+                <li>Compose BOM 2026.11.01; perbaikan sign-in Google.</li>
               </ul>
             </div>
           </div>
@@ -532,20 +618,20 @@
           <div class="download" id="unduh">
             <div>
               <h2>Siap ganti keyboard?</h2>
-              <p>Unduh Sboard <span id="dlIntroVersion">v1.0.41</span> sekarang. Pembaruan berikutnya cukup dicek dari Pengaturan di dalam aplikasi — lengkap dengan verifikasi tanda tangan sebelum terpasang.</p>
+              <p>Unduh Sboard <span id="dlIntroVersion">v1.0.44</span> sekarang. Pembaruan berikutnya cukup dicek dari Pengaturan di dalam aplikasi — lengkap dengan verifikasi tanda tangan sebelum terpasang.</p>
               <div class="hero-actions">
-                <a class="btn btn-primary js-download" data-label-prefix="Unduh Sboard " href="https://github.com/arbdevai/sboard/releases/download/v1.0.41/Sboard-v1.0.41.apk">
+                <a class="btn btn-primary js-download" data-label-prefix="Unduh Sboard " href="https://github.com/arbdevai/sboard/releases/download/v1.0.44/Sboard-v1.0.44.apk">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
-                  <span class="dl-btn-text">Unduh Sboard v1.0.41</span>
+                  <span class="dl-btn-text">Unduh Sboard v1.0.44</span>
                 </a>
                 <a class="btn btn-ghost" href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">Semua rilis</a>
               </div>
             </div>
             <div class="dl-meta">
-              <div><span>Versi</span><span id="dlVersion">1.0.41</span></div>
-              <div><span>Nama berkas rilis</span><span id="dlFileName">Sboard-v1.0.41.apk</span></div>
-              <div><span>Ukuran</span><span id="dlSize">±3,2 MB</span></div>
-              <div><span>Android</span><span>11 (API 30)+</span></div>
+              <div><span>Versi</span><span id="dlVersion">1.0.44</span></div>
+              <div><span>Nama berkas rilis</span><span id="dlFileName">Sboard-v1.0.44.apk</span></div>
+              <div><span>Ukuran</span><span id="dlSize">±5,4 MB</span></div>
+              <div><span>Android</span><span>10 (API 29)+ · legacy 5+</span></div>
               <div><span>Lisensi pakai</span><span>Gratis · tanpa iklan</span></div>
             </div>
           </div>
@@ -783,7 +869,7 @@
     </script>
     <script>
       // Tombol unduh selalu menunjuk ke rilis terbaru dari GitHub.
-      // HTML di atas sudah berisi fallback v1.0.41; blok ini hanya
+      // HTML di atas sudah berisi fallback v1.0.44; blok ini hanya
       // menimpanya bila API GitHub berhasil dihubungi.
       (function () {
         function formatSize(bytes) {
@@ -847,7 +933,7 @@
           })
           .catch(function () {
             // Gagal fetch (offline / rate limit / error): fallback
-            // hardcode v1.0.41 di HTML tetap berlaku, tidak diubah.
+            // hardcode v1.0.44 di HTML tetap berlaku, tidak diubah.
           });
       })();
     </script>
