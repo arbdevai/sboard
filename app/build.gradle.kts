@@ -25,8 +25,8 @@ android {
         // lint NewApi di CI adalah penentu akhir.
         minSdk = 29
         targetSdk = 36
-        versionCode = 10042
-        versionName = "1.0.42"
+        versionCode = 10043
+        versionName = "1.0.43"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
@@ -42,12 +42,12 @@ android {
     productFlavors {
         create("modern") {
             dimension = "api"
-            // minSdk 29 + versionCode 10042 dari defaultConfig.
+            // minSdk 29 + versionCode 10043 dari defaultConfig.
         }
         create("legacy") {
             dimension = "api"
             minSdk = 21
-            versionCode = 60042
+            versionCode = 60043
         }
     }
 

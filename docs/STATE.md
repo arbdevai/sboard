@@ -1106,3 +1106,11 @@
     - **Bag.4b HIJAU (run 46836057242, commit 9613e71, 2026-12-02):**
       laporan lint legacy run ini menunjukkan **NewApi = 0** (modern juga
       0) — gerbang NewApi legacy TERTUTUP. 7 temuan dari Bag.4 resmi nol.
+
+  - **Entri 41 — v1.0.43 RILIS (2026-12-02):**
+    - versionName 1.0.43 kedua flavor; versionCode modern 10043, legacy
+      60043 (legacy = modern + 50000). Commit "Release v1.0.43" memicu
+      workflow "Publish tagged release" (dua aset).
+    - Isi rilis: flavor legacy Android 5 (minSdk 21, Compose 1.8.1 +
+      Firebase BoM 32.8.0, kripto RSA/OAEP-SHA1, App Check dilewati) +
+      minSdk modern 29 (dari v1.0.42) + updater & landing page sadar-API.
