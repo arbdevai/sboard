@@ -1372,3 +1372,109 @@
       sahalpanglima@gmail.com → room dibuat/diaktivasi (log + header
       "Room aktif: Ruang Utama") → tombol "Buat Kode Invite" aktif →
       kode 8 karakter muncul.
+  - **Entri 49 — Ground truth emulator RTDB + desain tahan-race (2026-12-02, v1.0.47 Bag.0-1):**
+    - **Fakta baru (log HP user 18:57 WIB, v1.0.46):** fallback v1.0.46
+      JALAN ("Meta room sudah ada di server...") tapi `writeRoomMembership`
+      (updateChildren 3 path) JUGA ditolak PERMISSION_DENIED. Premis v1.0.46
+      ("rules ketiga path lolos bila owner == auth.uid") salah secara
+      empiris untuk update itu — dicari ground truth, bukan asumsi.
+    - **Emulator (firebase-tools 13.32.0 + JDK 17; versi terbaru butuh
+      Java 21):** RTDB Emulator + Auth Emulator lokal, rules =
+      `firebase-database-rules.json` repo, seed room `personal_<uid>`
+      `{name, owner: uid}` tanpa mapping users. REST + ID token asli dari
+      Auth Emulator (JWT `alg:none` ditolak emulator dengan 401; token
+      harus dari Auth Emulator). Catatan: emulator REST mengembalikan
+      HTTP 401 + `{"error":"Permission denied"}` untuk penolakan Rules
+      (bukan 403); namespace rules adalah
+      `demo-sboard-test-default-rtdb`, bukan `demo-sboard-test` (yang
+      terakhir memakai rules default terbuka — jebakan).
+    - **Hasil replay (semua dengan auth uid pemilik):**
+      - T1 multi-path membership (members+keys+users) saat owner TIDAK
+        ada → DENY. T2-T4 single-path members/keys/mapping saat owner
+        tidak ada → DENY (members/keys butuh owner == uid).
+      - SEED `setValue({name, owner})` di `rooms/$roomId` (fresh) →
+        DENY. **Akar sebenarnya:** tulis di parent TIDAK PERNAH
+        mengonsultasikan `.write` child — tidak ada `.write` di level
+        `rooms/$roomId` atau di atasnya. Jadi langkah pertama
+        `createPersonalRoom` v1.0.38-46 secara struktural selalu ditolak;
+        interpretasi v1.0.46 ("meta sudah ada") salah — PERMISSION_DENIED
+        terjadi juga untuk room baru.
+      - A1-A5 tulis bertahap single-path owner → name → members → keys
+        → mapping → SEMUA ALLOW. A6 multi-path membership SETELAH owner
+        ada → ALLOW. C1 multi-path createInvite (room lengkap) → ALLOW.
+        D1 multi-path approveJoin → DENY karena invite belum dibuat di
+        tes (artefak tes); D2 dengan invite sudah ada → ALLOW.
+      - E1-E6 rules owner baru (lihat bawah): meta object tetap DENY
+        (aturan parent di atas), owner fresh ALLOW, owner ulang nilai
+        sama ALLOW, takeover user lain DENY, owner tulis uid orang lain
+        DENY, name setelah owner ALLOW.
+    - **Desain baru (commit `136b50af`, CI 46879539485 SUCCESS):**
+      `createPersonalRoom`/`repairPersonalRoom` → rantai `runRoomSetup`
+      owner → name → members → keys → mapping, tiap langkah single-path
+      `setValue` API callback (kode error tercatat di SyncLog +
+      setStatus), langkah sukses bertahan, percobaan berikut mengulang
+      hanya yang kurang. `writeRoomMembership` (multi-path) DIHAPUS.
+      Guard: `roomSetupInFlight` (AtomicBoolean, satu percobaan dalam
+      satu waktu) + stale-callback guard (uid ditangkap di awal, callback
+      diabaikan bila uid berubah — pola log sign-out/in 18:57).
+      Langkah owner: PERMISSION_DENIED → lanjut (owner mungkin sudah
+      ada milik sendiri sementara Rules live belum diperbarui); langkah
+      lain gagal → status menyebut langkah + kode.
+      Repair dipicu saat mapping `users/$uid/rooms/$roomId` diketahui
+      tidak ada — saat sign-in (`ensurePersonalRoom`, cabang kunci lokal)
+      DAN saat aktivasi dari kunci lokal (`activateRoom`) — hanya untuk
+      ruang pribadi (`SyncUtils.isPersonalRoom`); repair memakai kunci
+      lokal LAMA (bukan kunci baru) supaya perangkat lain tidak
+      kehilangan akses. Read verifikasi gagal (offline) → aktivasi lokal
+      tetap jalan, repair dicoba lagi berikut. `attachKeyListener`:
+      kegagalan tulis mapping setelah gabung kini dicatat dengan kode.
+    - **Rules (file repo SAJA — apply ke project live dilakukan parent
+      lewat Firebase console):** `rooms/$roomId/owner` `.write` menjadi
+      `auth != null && (!data.exists() || data.val() == auth.uid) &&
+      newData.val() == auth.uid`. DEVIASI dari brief (yang meminta hapus
+      `!data.exists()` saja): versi brief memungkinkan user mana pun
+      mengambil alih room mana pun (tulis owner = uid sendiri); versi
+      ini tetap idempotent untuk pemilik tapi menolak takeover
+      (dibuktikan E3/E4/E5). Audit rules lain: members/keys sudah
+      idempotent untuk owner; joinRequests/invites/clips/users tidak
+      punya pola non-idempotent yang sama. Rantai baru bekerja penuh
+      bahkan SEBELUM rules baru di-apply live (langkah owner yang
+      ditolak aturan lama dilompati, langkah berikut lolos karena owner
+      == uid) — kecuali bila owner di server bukan milik sendiri, maka
+      status menyebut langkah yang gagal.
+    - **Tes:** `SyncUtils.isPersonalRoom` + `shouldRepairPersonalRoom`
+      (repair hanya bila mapping DIKETAHUI tidak ada; null = belum
+      diketahui → jangan repair) + 2 tes baru di `SyncUtilsTest`.
+      Batasan jujur: rantai callback Firebase tidak bisa diuji tanpa
+      emulator; bukti perilaku tulis adalah replay emulator di atas.
+    - **Risiko residu (terdokumentasi):** pembuatan pertama serentak di
+      DUA perangkat akun yang sama (keduanya tanpa kunci lokal) bisa
+      menghasilkan dua kunci room berbeda; repair terakhir menang dan
+      perangkat lain perlu memuat ulang kunci. Butuh sign-in pertama
+      yang benar-benar bersamaan — di luar scope hotfix ini.
+  - **Entri 50 — v1.0.47 RILIS (2026-12-02):**
+    - **Isi:** pembuatan/repair room tahan race condition (Bag.1 entri
+      49). versionName 1.0.47 kedua flavor; versionCode modern 10047,
+      legacy 60047. Commit perbaikan `136b50af` (CI 46879539485 SUCCESS),
+      commit rilis `4cbaac0e` (CI 46880548041 SUCCESS).
+    - **Rilis terbit (terverifikasi dari berkas rilis langsung):**
+      `Sboard-v1.0.47.apk` 5.417.641 byte (modern, minSdk 29,
+      targetSdk 36) + `Sboard-v1.0.47-legacy.apk` 2.939.717 byte
+      (legacy, minSdk 21, targetSdk 36); keduanya native-code
+      mencakup armeabi-v7a (ketiga .so ada di lib/armeabi-v7a/),
+      `apksigner verify` OK, sertifikat sama dengan yang terdaftar di
+      Firebase (SHA-1 30:7B:E9:A3:..., SHA-256 E2:18:27:2A:...).
+    - **PERHATIAN — rules live harus di-apply:** file
+      `firebase-database-rules.json` di repo sudah berisi aturan owner
+      idempotent yang baru; parent WAJIB meng-apply-nya ke project
+      `sboard-clipboard` lewat Firebase console (Rules → Publish).
+      Tanpa itu, repair tetap bekerja untuk akun panglima selama owner
+      di server sudah miliknya (langkah owner dilompati), tapi
+      penulisan owner ulang tidak idempotent.
+    - **Belum terverifikasi (tugas user):** sign-in sebagai
+      sahalpanglima@gmail.com → log harus menunjukkan tiap langkah
+      repair berhasil ("Menulis owner room berhasil" → "Menulis nama
+      room berhasil" → "Menulis anggota room berhasil" → "Menulis
+      kunci room berhasil" → "Menulis mapping room berhasil" → "Ruang
+      sync dibuat") → header "Room aktif: Ruang Utama" → tombol "Buat
+      Kode Invite" aktif → kode 8 karakter muncul.
