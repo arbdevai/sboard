@@ -1285,3 +1285,25 @@
       "Server: Tidak terhubung ke server" yang memastikan diagnosis
       koneksi. Log Pengaturan → SyncLog kini mencatat percobaan invite
       dan perubahan koneksi.
+  - **Entri 46 — v1.0.45 RILIS (2026-12-02):**
+    - **Isi:** hotfix dua bug (Bag.1 entri 44 + Bag.2 entri 45).
+      versionName 1.0.45 kedua flavor; versionCode modern 10045,
+      legacy 60045. Commit rilis `e856a3b1`, CI 46869495960 SUCCESS.
+    - **Rilis terbit (terverifikasi dari berkas rilis langsung):**
+      `Sboard-v1.0.45.apk` 5.417.641 byte (modern, minSdk 29,
+      targetSdk 36) + `Sboard-v1.0.45-legacy.apk` 2.936.311 byte
+      (legacy, minSdk 21, targetSdk 36); keduanya native-code
+      mencakup armeabi-v7a (ketiga .so ada di lib/armeabi-v7a/) dan
+      sertifikat sama dengan yang terdaftar di Firebase (SHA-1
+      30:7B:E9:A3:..., SHA-256 E2:18:27:2A:...).
+    - **Catatan CI:** run Bagian 1 (46867234727) berstatus cancelled —
+      bukan gagal — karena push Bagian 2 masuk saat run masih berjalan
+      dan workflow membatalkan run lama; kode Bagian 1 termasuk di tree
+      Bagian 2 dan terverifikasi oleh run Bagian 2 (46867868721 SUCCESS).
+      Poller CI rilis sempat terputus (SIGTERM) saat run masih berjalan;
+      status akhir dicek langsung via API: completed/success.
+    - **Belum terverifikasi (tugas user):** Bug 1 — buat pintasan di HP
+      Android 10 → tutup Settings → buka lagi → pintasan masih ada;
+      Bug 2 — tekan "Buat Kode Invite" → kode muncul, ATAU pesan
+      error/timeout yang jelas, ATAU indikator "Server: Tidak terhubung
+      ke server".
