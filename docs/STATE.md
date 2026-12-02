@@ -1114,3 +1114,22 @@
     - Isi rilis: flavor legacy Android 5 (minSdk 21, Compose 1.8.1 +
       Firebase BoM 32.8.0, kripto RSA/OAEP-SHA1, App Check dilewati) +
       minSdk modern 29 (dari v1.0.42) + updater & landing page sadar-API.
+    - **TERVERIFIKASI (CI rilis run 46837075671 success, commit e522cf05):**
+      release https://github.com/arbdevai/sboard/releases/tag/v1.0.43
+      terbit (bukan draft/prerelease) dengan DUA aset:
+      `Sboard-v1.0.43.apk` 5.138.852 byte (modern, versionCode 10043,
+      minSdk 29, targetSdk 36) + `Sboard-v1.0.43-legacy.apk` 2.786.412
+      byte (legacy, versionCode 60043, minSdk 21, targetSdk 36).
+      Keduanya package `com.sahalos.sboard`, `apksigner verify` exit 0,
+      sertifikat SAMA dengan yang terdaftar di Firebase (SHA-1
+      30:7B:E9:A3:... / SHA-256 E2:18:27:2A:... — subjek C=ID, O=Arbdev,
+      OU=Mobile, CN=Android App). Verifikasi via aapt2 + apksigner
+      (skrip ~/workspace/sboard-coord/verify_release.py).
+      Catatan: parser Signing Block v2 tulisan tangan di skrip verifikasi
+      sempat salah hitung nesting signer (sertifikat yang diekstrak bukan
+      DER) — diganti apksigner resmi.
+    - **Belum terverifikasi (tugas user):** smoke test di HP Android 5.1.1
+      (instal legacy, keyboard jalan, sign-in + sync, updater) + HP
+      Android 10 teman user (instal modern, updater v1.0.42 → v1.0.43).
+      Landing page GitHub Pages (pilih APK sadar-UA) terverifikasi
+      logikanya via node, belum dicek live di browser.
