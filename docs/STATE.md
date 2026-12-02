@@ -1478,3 +1478,51 @@
       kunci room berhasil" → "Menulis mapping room berhasil" → "Ruang
       sync dibuat") → header "Room aktif: Ruang Utama" → tombol "Buat
       Kode Invite" aktif → kode 8 karakter muncul.
+  - **Entri 51 — Dekripsi legacy PKCS#1 v1.5 (2026-12-02, v1.0.48 Bag.1):**
+    - **Bukti (log J1 Ace 19:44:53 + 19:45:58, v1.0.47):** "Gagal membuka
+      kunci ruangan: private exponent cannot be extracted" — dekripsi kunci
+      ruangan gagal di SEMUA jalur legacy (fetchOwnRoomKey + attachKeyListener
+      setelah approve). Join request + approve JALAN (enkripsi pakai kunci
+      publik tidak butuh exponent). HP modern terverifikasi penuh.
+    - **Akar (kode + AOSP android-5.1.1_r38):** `decryptRoomKey` memakai
+      `Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding")` TANPA
+      provider. Di API 22 rantai resolusinya: `AndroidKeyStoreProvider`
+      TIDAK mendaftarkan Cipher sama sekali (hanya KeyStore +
+      KeyPairGenerator); Conscrypt (`AndroidOpenSSL`) hanya mendaftarkan
+      `RSA/ECB/NoPadding` + `RSA/ECB/PKCS1Padding` (TIDAK ADA OAEP); maka
+      OAEP-SHA1 jatuh ke BouncyCastle, yang memanggil
+      `getPrivateExponent()` — dan `OpenSSLRSAPrivateKey` engine-based
+      melempar `UnsupportedOperationException("private exponent cannot be
+      extracted")`. Sebaliknya `OpenSSLCipherRSA` Conscrypt memakai
+      `OpenSSLKey` dari kunci Keystore secara langsung (tanpa ekstraksi)
+      bila kuncinya `OpenSSLRSAPrivateKey`, dan
+      `AndroidKeyStore.engineGetKey` mengembalikan persis tipe itu (via
+      OpenSSL ENGINE "keystore") — jadi dekripsi PKCS1 tanpa provider
+      JALAN di API 22 (operasi privat ke keystore daemon, keymaster 0.x).
+    - **KOREKSI dua klaim lama:** (1) KDoc v1.0.43 "Keystore di API 21-22
+      hanya mendukung OAEP-SHA1" SALAH — dibuktikan di atas. (2) Resep
+      "PKCS1 via provider AndroidKeyStore" SALAH untuk API 22 — provider
+      itu tidak menawarkan Cipher di API 22 (`Cipher.getInstance(x,
+      "AndroidKeyStore")` melempar NoSuchAlgorithmException); yang benar
+      adalah PKCS1 TANPA provider (jatuh ke Conscrypt).
+    - **Perbaikan (commit Bag.1):** `ClipboardCrypto` — dekripsi legacy
+      pakai `RSA/ECB/PKCS1Padding` tanpa provider; enkripsi owner untuk
+      anggota legacy pakai PKCS1 (kunci publik, software cipher cukup);
+      modern tetap OAEP-SHA256, tidak berubah. Pemilihan transformasi
+      diekstrak ke `rsaEncryptTransformation`/`rsaDecryptTransformation`
+      (murni, unit-testable); parameter `useSha1` diganti `isLegacyMember`
+      / `isLegacyDevice`. `SyncKeyStore.getOrCreateLegacyMasterKey` —
+      wrap + unwrap pindah ke PKCS1; blob lama OAEP-SHA1 yang gagal
+      di-unwrap DIBUANG dan master key baru digenerate (tidak ada
+      kehilangan data: tidak ada perangkat legacy yang pernah berhasil
+      unwrap, jadi tidak ada kunci ruangan yang pernah tersimpan di bawah
+      master lama). KDoc menyesatkan di kedua file dikoreksi.
+    - **Tes:** `ClipboardCryptoTest` — 3 tes SHA1 diganti tes PKCS1
+      (round-trip + cross-padding gagal dua arah) + tes pemilihan
+      transformasi (legacy → PKCS1, modern → OAEP-SHA256). Batasan jujur:
+      tes jalan di JVM dengan keypair software (SunJCE) — perilaku
+      Keystore di perangkat (Conscrypt + ENGINE) tidak bisa diuji di
+      sini; verifikasi akhir adalah tes di J1 Ace (Bag.3).
+    - **Belum di Bag.1 (menyusul Bag.2):** jalur re-key J1 Ace (blob
+      keys/$uid lama ber-OAEP-SHA1) + redefinisi arti field `oaepSha1`
+      di ClipboardSyncManager.

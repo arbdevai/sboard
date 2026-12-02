@@ -144,34 +144,45 @@ class ClipboardCryptoTest {
         }
     }
 
-    // v1.0.43 Bag.3: OAEP-SHA1 (legacy API < 23) — round-trip + dekripsi
-    // dengan OAEP yang salah harus gagal.
+    // v1.0.48: PKCS#1 v1.5 (legacy API < 23) — round-trip + dekripsi
+    // dengan padding yang salah harus gagal. Catatan jujur: tes ini jalan
+    // di JVM dengan keypair software (SunJCE) — perilaku Keystore di
+    // perangkat (Conscrypt + OpenSSL ENGINE) tidak bisa diuji di sini;
+    // yang ditangkap adalah pemilihan transformasi + round-trip PKCS1.
     @Test
-    fun roomKey_sharedViaRsaSha1_roundTrip() {
+    fun rsaTransformation_legacy_isPkcs1_modern_isOaepSha256() {
+        assertEquals("RSA/ECB/PKCS1Padding", ClipboardCrypto.rsaEncryptTransformation(true))
+        assertEquals("RSA/ECB/OAEPWithSHA-256AndMGF1Padding", ClipboardCrypto.rsaEncryptTransformation(false))
+        assertEquals("RSA/ECB/PKCS1Padding", ClipboardCrypto.rsaDecryptTransformation(true))
+        assertEquals("RSA/ECB/OAEPWithSHA-256AndMGF1Padding", ClipboardCrypto.rsaDecryptTransformation(false))
+    }
+
+    @Test
+    fun roomKey_sharedViaRsaPkcs1_roundTrip() {
         val roomKey = ClipboardCrypto.generateRoomKey()
         val memberKeys = ClipboardCrypto.generateRsaKeyPair()
-        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, useSha1 = true)
-        val decrypted = ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, useSha1 = true)
+        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, isLegacyMember = true)
+        val decrypted = ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, isLegacyDevice = true)
         assertTrue(roomKey.contentEquals(decrypted))
     }
 
     @Test
-    fun roomKey_sha1Encrypted_sha256Decrypted_fails() {
+    fun roomKey_pkcs1Encrypted_oaepDecrypted_fails() {
         val roomKey = ClipboardCrypto.generateRoomKey()
         val memberKeys = ClipboardCrypto.generateRsaKeyPair()
-        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, useSha1 = true)
+        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, isLegacyMember = true)
         assertThrows(Exception::class.java) {
-            ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, useSha1 = false)
+            ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, isLegacyDevice = false)
         }
     }
 
     @Test
-    fun roomKey_sha256Encrypted_sha1Decrypted_fails() {
+    fun roomKey_oaepEncrypted_pkcs1Decrypted_fails() {
         val roomKey = ClipboardCrypto.generateRoomKey()
         val memberKeys = ClipboardCrypto.generateRsaKeyPair()
-        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, useSha1 = false)
+        val encrypted = ClipboardCrypto.encryptRoomKeyForMember(roomKey, memberKeys.public, isLegacyMember = false)
         assertThrows(Exception::class.java) {
-            ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, useSha1 = true)
+            ClipboardCrypto.decryptRoomKey(encrypted, memberKeys.private, isLegacyDevice = true)
         }
     }
 }

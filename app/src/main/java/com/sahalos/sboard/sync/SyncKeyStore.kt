@@ -34,13 +34,20 @@ import javax.security.auth.x500.X500Principal
  *   `KeyPairGeneratorSpec` (API 18+) dan kunci master AES TIDAK bisa
  *   disimpan di Keystore (kunci AES Keystore baru API 23). Sebagai gantinya
  *   kunci AES-256 acak dibuat di memori lalu DIBUNGKUS kunci publik RSA
- *   perangkat (RSA/ECB/OAEPWithSHA-1AndMGF1Padding — OAEP-SHA256 baru
- *   API 23) dan hasil bungkusannya disimpan di SharedPreferences.
+ *   perangkat (RSA/ECB/PKCS1Padding) dan hasil bungkusannya disimpan di
+ *   SharedPreferences.
  * - Penurunan keamanan eksplisit di legacy: kunci master tidak lagi
  *   non-exportable di Keystore (hanya terbungkus RSA Keystore — kunci
  *   privat RSA-nya tetap tidak pernah keluar), dan pembungkusnya
- *   OAEP-SHA1, bukan SHA-256. Ini satu-satunya jalan supaya sync jalan
+ *   PKCS#1 v1.5, bukan OAEP-SHA256. Ini satu-satunya jalan supaya sync jalan
  *   di API 21-22 tanpa menyimpan kunci privat di luar Keystore.
+ * - v1.0.48 KOREKSI: versi 1.0.43-47 membungkus dengan OAEP-SHA1 atas
+ *   klaim "Keystore di API 21-22 hanya mendukung OAEP-SHA1" — klaim itu
+ *   SALAH (lihat KDoc [RSA_PKCS1]): OAEP tanpa provider jatuh ke
+ *   BouncyCastle yang butuh private exponent, dan Keystore menolak
+ *   mengekspornya ("private exponent cannot be extracted", log J1 Ace
+ *   2026-12-02). Pembungkus legacy sekarang PKCS#1 v1.5 tanpa provider
+ *   (Conscrypt, operasi privat via OpenSSL ENGINE).
  * - Cabang legacy TIDAK BOLEH mereferensikan `KeyProperties` /
  *   `KeyGenParameterSpec` (class tidak ada di API 21-22 — referensi saja
  *   sudah NoClassDefFoundError); pakai literal "RSA"/"AES".
@@ -59,13 +66,19 @@ class SyncKeyStore(context: Context) {
         private const val MASTER_KEY_WRAPPED_PREF = "master_key_wrapped"
         private const val GCM_TAG_BITS = 128
         private const val GCM_IV_BYTES = 12
-        private const val RSA_OAEP_SHA1 = "RSA/ECB/OAEPWithSHA-1AndMGF1Padding"
+        /**
+         * v1.0.48: pembungkus RSA legacy (API 21-22) adalah PKCS#1 v1.5 TANPA
+         * provider — lihat KDoc RSA_TRANSFORMATION_PKCS1 di ClipboardCrypto
+         * untuk bukti AOSP-nya. JANGAN ganti ke OAEP dan JANGAN memaksa
+         * provider "AndroidKeyStore" (tidak mendaftarkan Cipher di API 22).
+         */
+        private const val RSA_PKCS1 = "RSA/ECB/PKCS1Padding"
     }
 
     private val appContext: Context = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** true di API < 23 — jalur kripto legacy (RSA KeyPairGeneratorSpec + OAEP-SHA1). */
+    /** true di API < 23 — jalur kripto legacy (RSA KeyPairGeneratorSpec + PKCS#1 v1.5). */
     internal fun isLegacyCrypto(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
 
     private fun loadKeyStore(): KeyStore? {
@@ -107,28 +120,39 @@ class SyncKeyStore(context: Context) {
 
     /**
      * Kunci master legacy (API 21-22): kunci AES-256 acak yang dibungkus
-     * kunci publik RSA perangkat (OAEP-SHA1) dan disimpan di
+     * kunci publik RSA perangkat (PKCS#1 v1.5) dan disimpan di
      * SharedPreferences. Kunci privat RSA-nya tetap di Keystore dan tidak
      * pernah keluar — yang disimpan di luar Keystore hanyalah kunci AES
      * dalam keadaan terenkripsi. Lihat KDoc class untuk penurunan keamanan.
+     *
+     * v1.0.48 migrasi: blob lama ber-OAEP-SHA1 (v1.0.43-47) TIDAK BISA
+     * dibuka dengan PKCS1 — bila unwrap gagal, blob dibuang dan master key
+     * BARU digenerate (re-wrap PKCS1). Tidak ada kehilangan data: tidak ada
+     * perangkat legacy yang pernah berhasil unwrap (OAEP tanpa provider
+     * selalu gagal dengan "private exponent cannot be extracted"), jadi
+     * tidak ada kunci ruangan yang pernah tersimpan di bawah master lama
+     * di perangkat legacy mana pun.
      */
     private fun getOrCreateLegacyMasterKey(): SecretKey? {
         val pair = getOrCreateDeviceKeyPair() ?: return null
         val wrappedB64 = prefs.getString(MASTER_KEY_WRAPPED_PREF, null)
         if (wrappedB64 != null) {
-            return try {
-                val cipher = Cipher.getInstance(RSA_OAEP_SHA1)
+            try {
+                val cipher = Cipher.getInstance(RSA_PKCS1)
                 cipher.init(Cipher.DECRYPT_MODE, pair.private)
                 val raw = cipher.doFinal(ClipboardCrypto.decodeBase64(wrappedB64))
-                SecretKeySpec(raw, "AES")
+                return SecretKeySpec(raw, "AES")
             } catch (e: Exception) {
-                Log.e(TAG, "Gagal membuka kunci master legacy: ${e.message}")
-                null
+                // Blob lama (OAEP-SHA1) atau Keystore terkunci sesaat: buang
+                // dan generate baru di bawah (jangan return null — master
+                // key yang tidak bisa dibuka sama dengan tidak ada).
+                Log.w(TAG, "Blob master key legacy tidak bisa dibuka, membuat baru: ${e.message}")
+                prefs.edit().remove(MASTER_KEY_WRAPPED_PREF).apply()
             }
         }
         val raw = ByteArray(32).also { SecureRandom().nextBytes(it) }
         return try {
-            val cipher = Cipher.getInstance(RSA_OAEP_SHA1)
+            val cipher = Cipher.getInstance(RSA_PKCS1)
             cipher.init(Cipher.ENCRYPT_MODE, pair.public)
             val wrapped = cipher.doFinal(raw)
             prefs.edit().putString(MASTER_KEY_WRAPPED_PREF, ClipboardCrypto.encodeBase64(wrapped)).apply()
@@ -177,10 +201,11 @@ class SyncKeyStore(context: Context) {
 
     /**
      * Pasangan kunci RSA legacy (API 21-22): `KeyGenParameterSpec` baru ada
-     * API 23, jadi pakai `KeyPairGeneratorSpec` (API 18+). Kunci yang
-     * dihasilkan hanya bisa dipakai OAEP-SHA1 di API ini — itu sebabnya
-     * seluruh jalur kripto legacy memakai OAEP-SHA1. Cabang ini TIDAK
-     * mereferensikan `KeyProperties` (class tidak ada di API 21-22).
+     * API 23, jadi pakai `KeyPairGeneratorSpec` (API 18+). Kunci privatnya
+     * hanya bisa dipakai lewat PKCS#1 v1.5 tanpa provider (Conscrypt,
+     * operasi privat via OpenSSL ENGINE) — lihat KDoc RSA_PKCS1 di atas.
+     * Cabang ini TIDAK mereferensikan `KeyProperties` (class tidak ada di
+     * API 21-22).
      */
     private fun createLegacyDeviceKeyPair() {
         val start = Calendar.getInstance()

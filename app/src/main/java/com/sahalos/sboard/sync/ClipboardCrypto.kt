@@ -16,9 +16,9 @@ import javax.crypto.spec.SecretKeySpec
  * - Isi clip: AES-256-GCM, kunci ruangan 256-bit, IV acak 12 byte per clip.
  *   Server hanya melihat ciphertext + IV (base64), tidak pernah plaintext.
  * - Kunci ruangan: dibagikan ke anggota terenkripsi kunci publik RSA
- *   perangkatnya (OAEP SHA-256; OAEP SHA-1 untuk perangkat legacy API < 23
- *   — Keystore di API 21-22 hanya mendukung OAEP-SHA1, lihat
- *   [encryptRoomKeyForMember]), server tidak pernah melihat kunci plaintext.
+ *   perangkatnya (OAEP SHA-256 untuk perangkat modern; PKCS#1 v1.5 untuk
+ *   perangkat legacy API < 23 — lihat [encryptRoomKeyForMember]), server
+ *   tidak pernah melihat kunci plaintext.
  *
  * Kelas ini murni JCE + Base64 tulisan sendiri (tanpa API Android) supaya
  * bisa di-unit-test di JVM biasa. Base64 sengaja TIDAK pakai
@@ -33,14 +33,36 @@ object ClipboardCrypto {
     private const val AES_TRANSFORMATION = "AES/GCM/NoPadding"
     private const val RSA_TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
     /**
-     * v1.0.43 Bag.3: OAEP-SHA1 HANYA untuk perangkat legacy (API < 23).
-     * Keystore di API 21-22 hanya mendukung OAEP dengan SHA-1; OAEP-SHA256
-     * baru ada API 23. Penurunan keamanan eksplisit: SHA-1 di OAEP masih
-     * dianggap aman untuk enkripsi RSA (bukan signature), dan ini satu-satunya
-     * jalan supaya sync jalan di API 21-22 tanpa menyimpan kunci privat di
-     * luar Keystore. Perangkat modern TIDAK tersentuh (tetap SHA-256).
+     * v1.0.48: PKCS#1 v1.5 HANYA untuk perangkat legacy (API < 23).
+     *
+     * KOREKSI atas klaim v1.0.43 ("Keystore di API 21-22 hanya mendukung
+     * OAEP-SHA1") — klaim itu SALAH, dibuktikan log J1 Ace 2026-12-02
+     * ("private exponent cannot be extracted") + sumber AOSP
+     * android-5.1.1_r38:
+     * - `AndroidKeyStoreProvider` API 22 TIDAK mendaftarkan Cipher sama
+     *   sekali (hanya KeyStore + KeyPairGenerator) — jadi
+     *   `Cipher.getInstance(x, "AndroidKeyStore")` melempar
+     *   NoSuchAlgorithmException di API 22; provider JANGAN dispesifikasi.
+     * - Conscrypt (`AndroidOpenSSL`) API 22 hanya mendaftarkan
+     *   `RSA/ECB/NoPadding` dan `RSA/ECB/PKCS1Padding` — TIDAK ADA OAEP.
+     *   Maka `Cipher.getInstance(OAEP-SHA1)` tanpa provider jatuh ke
+     *   BouncyCastle, yang butuh private exponent — dan Keystore menolak
+     *   mengekspornya (`OpenSSLRSAPrivateKey.getPrivateExponent()` throw
+     *   bila key engine-based).
+     * - `OpenSSLCipherRSA` Conscrypt memakai `OpenSSLKey` dari kunci
+     *   Keystore secara langsung (tanpa ekstraksi exponent) bila kuncinya
+     *   `OpenSSLRSAPrivateKey` — dan `AndroidKeyStore.engineGetKey`
+     *   mengembalikan persis tipe itu (via OpenSSL ENGINE "keystore").
+     *   Jadi dekripsi PKCS1 tanpa provider JALAN di API 22: operasi
+     *   privat diteruskan ke keystore daemon (keymaster 0.x, PKCS#1 v1.5).
+     *
+     * Penurunan keamanan eksplisit: PKCS#1 v1.5 lebih lemah dari OAEP
+     * (Bleichenbacher) — tapi ini satu-satunya padding yang bisa dipakai
+     * kunci privat Keystore di API 21-22, dan yang dibungkus hanyalah
+     * kunci ruangan acak 32 byte. Perangkat modern TIDAK tersentuh (tetap
+     * OAEP-SHA256).
      */
-    private const val RSA_TRANSFORMATION_SHA1 = "RSA/ECB/OAEPWithSHA-1AndMGF1Padding"
+    private const val RSA_TRANSFORMATION_PKCS1 = "RSA/ECB/PKCS1Padding"
     private const val GCM_TAG_BITS = 128
     private const val GCM_IV_BYTES = 12
     private const val ROOM_KEY_BYTES = 32
@@ -152,24 +174,48 @@ object ClipboardCrypto {
     }
 
     /**
+     * Transformasi RSA untuk MENGENKRIPSI kunci ruangan bagi satu anggota.
+     * Murni pemilihan string (bisa di-unit-test): anggota legacy (API < 23)
+     * → PKCS#1 v1.5; anggota modern → OAEP-SHA256.
+     */
+    fun rsaEncryptTransformation(isLegacyMember: Boolean): String =
+        if (isLegacyMember) RSA_TRANSFORMATION_PKCS1 else RSA_TRANSFORMATION
+
+    /**
+     * Transformasi RSA untuk MENDEKRIPSI kunci ruangan di perangkat ini.
+     * Murni pemilihan string (bisa di-unit-test): perangkat legacy (API < 23)
+     * → PKCS#1 v1.5; perangkat modern → OAEP-SHA256.
+     */
+    fun rsaDecryptTransformation(isLegacyDevice: Boolean): String =
+        if (isLegacyDevice) RSA_TRANSFORMATION_PKCS1 else RSA_TRANSFORMATION
+
+    /**
      * Enkripsi kunci ruangan dengan kunci publik RSA anggota.
-     * @param useSha1 true HANYA bila anggota adalah perangkat legacy
-     * (API < 23) — Keystore-nya tidak bisa dekripsi OAEP-SHA256.
+     * @param isLegacyMember true HANYA bila anggota adalah perangkat legacy
+     * (API < 23) — dekripsinya hanya bisa PKCS#1 v1.5 (lihat KDoc
+     * [RSA_TRANSFORMATION_PKCS1]). Enkripsi memakai kunci PUBLIK, jadi
+     * software cipher biasa cukup; provider TIDAK dispesifikasi.
      * Default false: perangkat modern tetap OAEP-SHA256, tidak berubah.
      */
-    fun encryptRoomKeyForMember(roomKey: ByteArray, memberPublicKey: PublicKey, useSha1: Boolean = false): String {
-        val cipher = Cipher.getInstance(if (useSha1) RSA_TRANSFORMATION_SHA1 else RSA_TRANSFORMATION)
+    fun encryptRoomKeyForMember(roomKey: ByteArray, memberPublicKey: PublicKey, isLegacyMember: Boolean = false): String {
+        val cipher = Cipher.getInstance(rsaEncryptTransformation(isLegacyMember))
         cipher.init(Cipher.ENCRYPT_MODE, memberPublicKey)
         return encodeBase64(cipher.doFinal(roomKey))
     }
 
     /**
      * Dekripsi kunci ruangan dengan kunci privat RSA perangkat ini.
-     * @param useSha1 true HANYA di perangkat legacy (API < 23) — kunci
-     * privat Keystore-nya hanya bisa OAEP-SHA1. Default false.
+     * @param isLegacyDevice true HANYA di perangkat legacy (API < 23) —
+     * dekripsi memakai PKCS#1 v1.5 (lihat KDoc [RSA_TRANSFORMATION_PKCS1]).
+     * Provider SENGAJA tidak dispesifikasi: di API 21-22 panggilan ini
+     * harus jatuh ke Conscrypt (`AndroidOpenSSL`), yang meneruskan operasi
+     * privat ke Keystore via OpenSSL ENGINE tanpa mengekstrak exponent;
+     * memaksa provider "AndroidKeyStore" justru melempar
+     * NoSuchAlgorithmException karena provider itu tidak mendaftarkan
+     * Cipher di API 22. Default false (modern, OAEP-SHA256).
      */
-    fun decryptRoomKey(encryptedB64: String, devicePrivateKey: PrivateKey, useSha1: Boolean = false): ByteArray {
-        val cipher = Cipher.getInstance(if (useSha1) RSA_TRANSFORMATION_SHA1 else RSA_TRANSFORMATION)
+    fun decryptRoomKey(encryptedB64: String, devicePrivateKey: PrivateKey, isLegacyDevice: Boolean = false): ByteArray {
+        val cipher = Cipher.getInstance(rsaDecryptTransformation(isLegacyDevice))
         cipher.init(Cipher.DECRYPT_MODE, devicePrivateKey)
         return cipher.doFinal(decodeBase64(encryptedB64))
     }
