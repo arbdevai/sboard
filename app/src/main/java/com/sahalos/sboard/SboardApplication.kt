@@ -40,5 +40,10 @@ class SboardApplication : Application() {
             )
         }
         FirebaseDatabase.getInstance().setPersistenceEnabled(true)
+        // v1.0.45: catat URL instance RTDB saat startup — memastikan aplikasi
+        // bicara ke instance yang benar (sboard-clipboard-default-rtdb,
+        // asia-southeast1). Dipakai mendiagnosis bug invite yang menggantung
+        // tanpa jawaban server.
+        SyncLog.log("Firebase", "RTDB: ${FirebaseDatabase.getInstance().reference}")
     }
 }

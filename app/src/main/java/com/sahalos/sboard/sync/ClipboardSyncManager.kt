@@ -29,12 +29,14 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Info satu room untuk UI Pengaturan. */
 data class SyncRoomInfo(
@@ -93,6 +95,13 @@ data class SyncUiState(
     val inviteExpiresAt: Long = 0,
     val busy: Boolean = false,
     val status: String? = null,
+    /**
+     * Status koneksi socket RTDB (v1.0.45, dari listener `.info/connected`):
+     * true = terhubung ke server, false = tidak terhubung, null = belum
+     * diketahui. Berbeda dari `signedIn` (status sign-in Google) — keduanya
+     * ditampilkan terpisah di header seksi sinkronisasi.
+     */
+    val rtdbConnected: Boolean? = null,
     /** Sign-in Google sedang berjalan (dipakai indikator "Menghubungkan..."). */
     val signingIn: Boolean = false,
     /** Pesan error sign-in terakhir yang bisa dibaca user (null kalau tidak ada). */
@@ -148,6 +157,9 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
     companion object {
         private const val TAG = "ClipboardSyncManager"
 
+        /** Batas tunggu jawaban server saat membuat kode invite (v1.0.45). */
+        private const val CREATE_INVITE_TIMEOUT_MS = 15_000L
+
         @Volatile
         private var instance: ClipboardSyncManager? = null
 
@@ -192,6 +204,11 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
 
     private var clipsListener: ChildEventListener? = null
     private var clipsQuery: Query? = null
+    /** Listener `.info/connected` (status koneksi RTDB) — dipasang sekali di start(). */
+    private var connectedListener: ValueEventListener? = null
+    /** Nomor urut percobaan createInvite — timeout hanya berlaku untuk percobaan terbaru. */
+    @Volatile
+    private var inviteSeq: Int = 0
     // Listener room dipecah per node (bukan di rooms/$roomId): Rules tidak
     // memberi .read di level room supaya keys/{uid} tidak bisa dibaca
     // anggota lain — baca di level room akan ditolak Rules.
@@ -251,6 +268,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         authListener = listener
         auth.addAuthStateListener(listener)
         onAuthChanged(auth.currentUser)
+        attachConnectedListener()
     }
 
     fun stop() {
@@ -962,7 +980,40 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         keyListener = null
     }
 
+    /**
+     * Pantau koneksi RTDB lewat `.info/connected` (v1.0.45).
+     *
+     * Aplikasi selama ini buta soal status koneksi: dengan persistence
+     * aktif, tulis yang tidak pernah mendapat jawaban server menggantung
+     * selamanya tanpa callback (bug invite: tombol ditekan, tidak terjadi
+     * apa-apa, tidak ada pesan). Statusnya ditampilkan di header seksi
+     * sinkronisasi dan dicatat di SyncLog setiap kali berubah.
+     */
+    private fun attachConnectedListener() {
+        if (connectedListener != null) return
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val connected = snapshot.getValue(Boolean::class.java) == true
+                _uiState.update { state -> state.copy(rtdbConnected = connected) }
+                SyncLog.log(
+                    "Koneksi",
+                    if (connected) "Terhubung ke server RTDB." else "Tidak terhubung ke server RTDB."
+                )
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                _uiState.update { state -> state.copy(rtdbConnected = false) }
+                SyncLog.log("Koneksi", "Listener koneksi dibatalkan: ${error.message}")
+            }
+        }
+        connectedListener = listener
+        database.getReference(".info/connected").addValueEventListener(listener)
+    }
+
     private fun detachAllListeners() {
+        connectedListener?.let { database.getReference(".info/connected").removeEventListener(it) }
+        connectedListener = null
+        _uiState.update { state -> state.copy(rtdbConnected = null) }
         detachClipsListener()
         detachRoomListeners()
         detachKeyListener()
@@ -1066,10 +1117,35 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
 
     // ---- Invite ----
 
-    /** Owner membuat kode invite 8 karakter (24 jam, sekali pakai). */
+    /**
+     * Owner membuat kode invite 8 karakter (24 jam, sekali pakai).
+     *
+     * v1.0.45: setiap jalur meninggalkan jejak. Dulu fungsi ini `return`
+     * diam-diam bila belum sign-in / belum ada room aktif, dan tulis
+     * `updateChildren` yang tidak pernah mendapat jawaban server (koneksi
+     * RTDB tidak terbentuk + persistence aktif) menggantung selamanya
+     * tanpa callback — user menekan tombol dan tidak terjadi apa-apa.
+     * Sekarang: early return memberi status yang terlihat, setiap
+     * percobaan dicatat di SyncLog, dan timeout 15 detik mereset `busy`
+     * dengan pesan yang jelas. Callback yang datang setelah timeout
+     * diabaikan (penanda `finished`).
+     */
     fun createInvite() {
-        val roomId = activeRoomId ?: return
-        val currentUid = uid ?: return
+        val currentUid = uid
+        if (currentUid == null) {
+            SyncLog.log("Invite", "createInvite dibatalkan: belum sign-in (uid null).")
+            setStatus("Masuk dulu dengan Google sebelum membuat kode invite.")
+            return
+        }
+        val roomId = activeRoomId
+        if (roomId == null) {
+            SyncLog.log("Invite", "createInvite dibatalkan: belum ada room aktif (uid=$currentUid).")
+            setStatus("Belum ada room aktif — pastikan sign-in berhasil dan room pribadi terbentuk.")
+            return
+        }
+        val attempt = ++inviteSeq
+        val finished = AtomicBoolean(false)
+        SyncLog.log("Invite", "Membuat kode invite (room=$roomId)...")
         val code = SyncUtils.generateInviteCode()
         val expiresAt = System.currentTimeMillis() + SyncUtils.INVITE_TTL_MS
         val updates = mapOf<String, Any?>(
@@ -1086,15 +1162,27 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             )
         )
         _uiState.update { state -> state.copy(busy = true) }
+        scope.launch {
+            delay(CREATE_INVITE_TIMEOUT_MS)
+            if (attempt == inviteSeq && finished.compareAndSet(false, true)) {
+                _uiState.update { state -> state.copy(busy = false) }
+                SyncLog.log("Invite", "Timeout membuat kode invite (15 dtk tanpa jawaban server).")
+                setStatus("Tidak ada respon dari server saat membuat kode invite — periksa koneksi ke Firebase / status sinkronisasi.")
+            }
+        }
         database.reference.updateChildren(updates)
             .addOnSuccessListener {
+                if (!finished.compareAndSet(false, true)) return@addOnSuccessListener
                 _uiState.update { state ->
                     state.copy(busy = false, inviteCode = code, inviteExpiresAt = expiresAt)
                 }
+                SyncLog.log("Invite", "Kode invite dibuat: $code (berlaku 24 jam, sekali pakai).")
                 setStatus("Kode invite dibuat, berlaku 24 jam, sekali pakai.")
             }
             .addOnFailureListener { e ->
+                if (!finished.compareAndSet(false, true)) return@addOnFailureListener
                 _uiState.update { state -> state.copy(busy = false) }
+                SyncLog.log("Invite", "Gagal membuat kode invite: ${e.message}")
                 setStatus("Gagal membuat kode invite: ${e.message}")
             }
     }

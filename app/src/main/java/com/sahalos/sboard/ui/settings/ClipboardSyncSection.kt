@@ -312,6 +312,11 @@ fun ClipboardSyncSection(
                     SyncSubHeader(text = "Invite")
                     Button(
                         onClick = { syncManager.createInvite() },
+                        // v1.0.45: nonaktifkan bila belum sign-in / belum ada
+                        // room aktif / sedang memproses — menekan tombol yang
+                        // pasti gagal hanya membingungkan (dulu tidak ada
+                        // umpan balik sama sekali).
+                        enabled = uiState.signedIn && uiState.activeRoomId != null && !uiState.busy,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
@@ -629,6 +634,19 @@ private fun SyncConnectionHeader(uiState: SyncUiState) {
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // v1.0.45: status koneksi socket RTDB (berbeda dari status
+            // sign-in di atas) — mendiagnosis tulis yang menggantung
+            // tanpa jawaban server (bug invite).
+            Text(
+                text = when (uiState.rtdbConnected) {
+                    true -> "Server: Terhubung ke server"
+                    false -> "Server: Tidak terhubung ke server"
+                    null -> "Server: Memeriksa koneksi..."
+                },
+                fontSize = 12.sp,
+                color = if (uiState.rtdbConnected == false) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -646,6 +664,16 @@ private fun SyncConnectionHeader(uiState: SyncUiState) {
                     fontSize = 13.sp
                 )
             }
+            Text(
+                text = when (uiState.rtdbConnected) {
+                    true -> "Server: Terhubung ke server"
+                    false -> "Server: Tidak terhubung ke server"
+                    null -> "Server: Memeriksa koneksi..."
+                },
+                fontSize = 12.sp,
+                color = if (uiState.rtdbConnected == false) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

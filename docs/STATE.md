@@ -1241,3 +1241,47 @@
       perangkat diverifikasi lewat smoke test HP Android 10.
     - **Verifikasi lokal (bukan klaim):** grep `ON CONFLICT ...
       DO UPDATE/NOTHING` di `app/src/main/java` = 0.
+  - **Entri 45 — v1.0.45 Bag.2: kode invite tidak bisa di-generate — tulis RTDB menggantung (2026-12-02):**
+    - **Latar:** user melaporkan tombol "Buat Kode Invite" tidak merespon
+      sama sekali. Jawaban diagnostik user (2026-12-02 ~18:01 WIB):
+      (1) room SUDAH aktif, (2) tidak ada pesan apa pun saat ditekan,
+      (3) terjadi di Android 14 MAUPUN Android 10.
+    - **Koreksi diagnosis:** teori silent early-return (`activeRoomId
+      ?: return` / `uid ?: return`) BUKAN penyebab — room aktif berarti
+      keduanya terisi, dan ini bukan soal API. Bukti penentu: `setStatus`
+      TAMPIL di UI dan masuk SyncLog — jadi kalau server MENOLAK tulisnya
+      (mis. Rules PERMISSION_DENIED), user PASTI melihat "Gagal membuat
+      kode invite: ...". User tidak melihat apa-apa → NEITHER callback
+      (`addOnSuccessListener`/`addOnFailureListener` di `updateChildren`)
+      pernah jalan → tulis tidak pernah mendapat jawaban server. Dugaan
+      terkuat: koneksi RTDB tidak terbentuk (dengan persistence aktif,
+      tulis antre lokal dan menunggu ack selamanya), ATAU room hanya
+      aktif secara lokal (`activateRoom` dari kunci Keystore tanpa
+      konfirmasi server). TIDAK ADA listener `.info/connected` di
+      codebase — aplikasi buta soal status koneksi; `createInvite` juga
+      tanpa satu pun entri SyncLog.
+    - **Perbaikan:** (a) SyncLog di `createInvite` — saat mulai (room),
+      sukses (kode), gagal (error persis), dibatalkan (alasan); (b)
+      timeout 15 detik: bila tidak ada callback, reset `busy` dan
+      `setStatus("Tidak ada respon dari server ...")`; callback
+      terlambat diabaikan via `AtomicBoolean` + nomor urut percobaan
+      (`inviteSeq`); (c) listener `.info/connected` dipasang di
+      `start()` (dilepas di `stop()`), statusnya masuk `SyncUiState.
+      rtdbConnected` dan ditampilkan di header seksi sinkronisasi
+      ("Server: Terhubung / Tidak terhubung / Memeriksa koneksi...") +
+      dicatat di SyncLog setiap kali berubah; (d) URL database dicatat
+      di SyncLog saat startup (`SboardApplication`: `RTDB:
+      <reference>`); (e) tombol "Buat Kode Invite" dinonaktifkan bila
+      belum sign-in / belum ada room aktif / sedang memproses; (f)
+      pesan error early-return tetap ditambahkan sebagai pertahanan
+      (belum sign-in / belum ada room aktif).
+    - **Jalur sukses diperiksa ulang terhadap Rules:** multi-path update
+      (`invites/$code` + `rooms/$roomId/invites/$code`) lolos untuk
+      pemilik room yang sudah ada — field lengkap sesuai `.validate`,
+      `.write` owner == auth.uid di kedua path. TIDAK ADA perubahan
+      Rules (menyangkut keamanan sync).
+    - **Verifikasi di HP (tugas user):** tekan "Buat Kode Invite" →
+      kode muncul, ATAU pesan error/timeout yang jelas, ATAU indikator
+      "Server: Tidak terhubung ke server" yang memastikan diagnosis
+      koneksi. Log Pengaturan → SyncLog kini mencatat percobaan invite
+      dan perubahan koneksi.
