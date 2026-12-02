@@ -1,14 +1,26 @@
 # Sboard — Keyboard Android Ringan
 
-Keyboard Android berbahasa Indonesia yang ringan, cepat, dan menghormati privasi.
-Tanpa akun, tanpa iklan, tanpa pelacakan — semua data (kamus, pintasan, klip)
-tersimpan di HP pengguna.
+[![Rilis terbaru](https://img.shields.io/github/v/release/arbdevai/sboard)](https://github.com/arbdevai/sboard/releases/latest)
+[![Build](https://github.com/arbdevai/sboard/actions/workflows/build-apk.yml/badge.svg)](https://github.com/arbdevai/sboard/actions/workflows/build-apk.yml)
+
+Keyboard Android berbahasa Indonesia yang ringan, cepat, dan menghormati
+privasi. Tanpa akun, tanpa iklan, tanpa pelacakan — semua data (kamus,
+pintasan, klip) tersimpan di HP pengguna.
+
+## Unduh
+
+Setiap rilis menyediakan **dua APK** — pilih sesuai Android di HP:
+
+| Varian | Android | Berkas |
+| ------ | ------- | ------ |
+| Modern | Android 10 (API 29) ke atas | `Sboard-vX.Y.Z.apk` |
+| Legacy | Android 5.0 (API 21) – Android 9 (API 28) | `Sboard-vX.Y.Z-legacy.apk` |
 
 **Unduh versi terbaru:** [Releases](https://github.com/arbdevai/sboard/releases/latest)
-— berkas rilis bernama `Sboard-vX.Y.Z.apk`.
 
 **Halaman web:** https://arbdevai.github.io/sboard/ (sumber di `docs/index.html`,
-tombol unduhnya mengambil rilis terbaru dari GitHub API secara async).
+tombol unduhnya mengambil rilis terbaru dari GitHub API secara async dan
+memilih APK yang cocok dengan Android pengunjung).
 
 ## Fitur
 
@@ -37,17 +49,46 @@ tombol unduhnya mengambil rilis terbaru dari GitHub API secara async).
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
   dan bisa dilihat / dibagikan / dihapus dari Pengaturan. Tidak dikirim
   ke mana pun.
-- **Ringan** — APK rilis ±3,2 MB (R8 + shrink resources aktif).
+- **Ringan** — APK modern ±5,4 MB, legacy ±2,9 MB (R8 + shrink resources aktif).
+
+## Varian Legacy (Android 5–9)
+
+Sejak v1.0.43, setiap rilis juga menerbitkan varian **legacy** untuk HP lama
+yang tidak bisa memakai varian modern (mis. Samsung Galaxy J1 Ace,
+Android 5.1.1).
+
+- **Berkas:** `Sboard-vX.Y.Z-legacy.apk` di halaman Releases yang sama.
+- **Dukungan:** Android 5.0 (API 21) sampai Android 9 (API 28). Secara teknis
+  APK legacy juga bisa dipasang di Android 10 ke atas, tapi HP Android 10+
+  sebaiknya memakai varian modern (library lebih baru).
+- **Fitur sama** dengan varian modern, termasuk sinkronisasi clipboard.
+  Bedanya ada di library yang dipakai (Compose 1.8.1 dan Firebase BoM 32.8.0,
+  yang masih mendukung API 21) dan di kripto: di API 21–22, kunci master AES
+  dibungkus dengan RSA-2048 (AES Keystore baru tersedia dari API 23).
+- **Paket dan tanda tangan sama** (`com.sahalos.sboard`, sertifikat rilis yang
+  sama), jadi data dan pengaturan terbawa. `versionCode` legacy = modern
+  + 50000, supaya pembaruan dalam aplikasi tidak tertukar antar varian.
+- **Prosesor 32-bit didukung** (armeabi-v7a) sejak v1.0.44 — sebelumnya APK
+  hanya berisi library 64-bit dan ditolak installer di HP 32-bit.
+- **Pembaruan dalam aplikasi** mengikuti varian yang terpasang: HP dengan
+  varian legacy hanya ditawari APK legacy, begitu pula sebaliknya.
+- **Batasan yang diketahui:** deteksi klip sensitif tidak bekerja di
+  API 21–23, jadi klip dari password manager masih bisa terekam di
+  Android 5–6.
 
 ## Persyaratan
 
-- Android 11 (API 30) ke atas.
+- Varian modern: Android 10 (API 29) ke atas.
+- Varian legacy: Android 5.0 (API 21) ke atas.
 - Tidak butuh Play Services, kecuali sekali untuk mengunduh font emoji
   (gagal diam-diam dan memakai emoji sistem kalau tidak ada).
 
 ## Instalasi
 
-1. Unduh `Sboard-vX.Y.Z.apk` dari [Releases](https://github.com/arbdevai/sboard/releases/latest).
+1. Unduh APK yang sesuai dari
+   [Releases](https://github.com/arbdevai/sboard/releases/latest)
+   (`Sboard-vX.Y.Z.apk` untuk Android 10+, `Sboard-vX.Y.Z-legacy.apk`
+   untuk Android 5–9).
 2. Pasang APK (izinkan "Sumber tidak dikenal" untuk Sboard bila diminta).
 3. Buka aplikasi Sboard → **Aktifkan** → pilih Sboard di daftar keyboard,
    lalu **Pilih Default**.
@@ -64,17 +105,18 @@ tombol unduhnya mengambil rilis terbaru dari GitHub API secara async).
 ## Membangun dari source
 
 Build hanya lewat GitHub Actions (tidak ada build Gradle lokal).
-Setiap commit berpesan `Release vX.Y.Z` otomatis membangun APK rilis
-yang ditandatangani dan menerbitkannya ke
+Setiap commit berpesan `Release vX.Y.Z` otomatis membangun kedua varian APK
+rilis yang ditandatangani dan menerbitkannya ke
 [Releases](https://github.com/arbdevai/sboard/releases).
 
 ```text
-git commit -m "Release v1.0.36"
+git commit -m "Release v1.0.44"
 ```
 
 Workflow: `.github/workflows/build-apk.yml` — menjalankan unit test
-(`testDebugUnitTest`), Android lint, build Rust native core, lalu
-`assembleRelease`.
+per varian (`testModernDebugUnitTest`, `testLegacyDebugUnitTest`),
+Android lint, build Rust native core (arm64-v8a, armeabi-v7a, x86_64),
+lalu `assembleModernRelease` + `assembleLegacyRelease`.
 
 ## Struktur
 
@@ -91,6 +133,11 @@ app/src/main/java/com/sahalos/sboard/
 sboard-core/      Native core (Rust): pemrosesan spasial + bigram
 docs/STATE.md     Catatan perubahan per versi
 ```
+
+Varian modern dan legacy didefinisikan sebagai product flavor di
+`app/build.gradle.kts` (`dimension = "api"`); dependensi per flavor
+(Compose BOM, Firebase BoM, activity-compose, lifecycle) diatur di
+`gradle/libs.versions.toml`.
 
 ## Riwayat versi
 
