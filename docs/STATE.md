@@ -1035,3 +1035,16 @@
     - **Yang TIDAK berubah:** perilaku modern (semua jalur legacy di-guard
       SDK_INT < M / BuildConfig.FLAVOR), bentuk data RTDB lama (field baru
       default false), Rules.
+    - **Bag.3 HIJAU (run 46833689738, job 143296778075, commit 31d31365, 2026-12-02):**
+      `testModernDebugUnitTest` + `testLegacyDebugUnitTest` lolos (termasuk
+      6 tes baru: vektor RFC 4648 + bandingkan java.util.Base64 + round-trip
+      OAEP-SHA1 + gagal silang SHA1/SHA256), lint kedua varian jalan,
+      assemble kedua varian sukses.
+    - **Catatan:** artefak laporan lint TIDAK ter-upload di run ini —
+      nama berkas lint sebenarnya `lint-results-legacyRelease.html`
+      (camelCase varian), sedangkan langkah upload di workflow masih
+      mencari `lint-results-legacy-release.html` (bug dari Bag.2, nama
+      lama pra-flavor). Laporan NewApi legacy belum bisa dibaca dari
+      artefak; diperbaiki di Bag.4 (betulkan path upload) supaya gerbang
+      NewApi bisa diverifikasi. Satu-satunya warning di log lint adalah
+      anjuran AGP soal compileSdk 37.1 (sudah ada sejak v1.0.40).
