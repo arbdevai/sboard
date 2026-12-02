@@ -1,5 +1,6 @@
 package com.sahalos.sboard.sync
 
+import com.google.firebase.database.DatabaseError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -150,5 +151,26 @@ class SyncUtilsTest {
             SyncUtils.SignInResultAction.PROCESS_DATA,
             SyncUtils.resolveSignInAction(2, true)
         )
+    }
+
+    // v1.0.46: keputusan fallback pembuatan room — tulis meta ditolak bila
+    // owner sudah ada, dan hanya PERMISSION_DENIED yang boleh dilanjutkan ke
+    // update members/keys/mapping. Konstanta SDK diakses di sini hanya sebagai
+    // literal int (compile-time constant) sehingga tes tetap jalan di JVM.
+    // Batasan: alur Firebase-nya sendiri (callback setValue -> helper) tidak
+    // bisa diuji tanpa emulator; yang diuji adalah fungsi keputusannya.
+    @Test
+    fun isPermissionDeniedCode_matchesSdkConstant() {
+        assertEquals(DatabaseError.PERMISSION_DENIED, SyncUtils.RTDB_PERMISSION_DENIED_CODE)
+        assertTrue(SyncUtils.isPermissionDeniedCode(DatabaseError.PERMISSION_DENIED))
+    }
+
+    @Test
+    fun isPermissionDeniedCode_rejectsOtherCodes() {
+        assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.OPERATION_FAILED))
+        assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.DISCONNECTED))
+        assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.UNAVAILABLE))
+        assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.UNKNOWN_ERROR))
+        assertFalse(SyncUtils.isPermissionDeniedCode(0))
     }
 }

@@ -1307,3 +1307,52 @@
       Bug 2 — tekan "Buat Kode Invite" → kode muncul, ATAU pesan
       error/timeout yang jelas, ATAU indikator "Server: Tidak terhubung
       ke server".
+  - **Entri 47 — v1.0.46 Bag.1: deadlock pembuatan room pribadi (2026-12-02):**
+    - **Bukti (log HP user, akun sahalpanglima@gmail.com, v1.0.45):** RTDB URL
+      benar (asia-southeast1); koneksi "Tidak terhubung" lalu "Terhubung ke
+      server RTDB." (teori koneksi putus GUGUR); sign-in berhasil; lalu
+      "Room: Ruang pribadi belum ada, membuat baru..." → "Status: Gagal
+      membuat ruang sync: Firebase Database error: Permission denied".
+    - **Penyebab:** node room SUDAH ADA di server dengan `owner` == uid
+      panglima (percobaan pembuatan sebelumnya berhenti di tengah — meta
+      berhasil, `updateChildren` kedua tidak pernah selesai), TAPI
+      `users/$uid/rooms/$roomId` TIDAK ADA. Setiap login:
+      `ensurePersonalRoom` melihat mapping tidak ada → `createPersonalRoom`
+      → `setValue(meta)` → ditolak Rules `rooms/$roomId/owner`
+      (`!data.exists() && newData.val() == auth.uid`) → deadlock permanen.
+      Tanpa room aktif, `createInvite` early-return dan tombol nonaktif —
+      itulah kenapa invite "tidak merespon" di Android 14 maupun 10.
+    - **Perbaikan:** `createPersonalRoom` memakai API callback
+      `setValue(meta) { error, _ -> }` (bukan Task) supaya kegagalan membawa
+      `DatabaseError` dengan kode — API Task hanya memberi
+      `DatabaseException` yang pesannya tidak membawa kode
+      (`DatabaseError.fromException` selalu mengembalikan
+      `USER_CODE_EXCEPTION`, diverifikasi dari sumber SDK
+      firebase-android-sdk). Bila kode == PERMISSION_DENIED (-3), lanjutkan
+      ke `updateChildren` kedua (members/keys/mapping) lewat helper baru
+      `writeRoomMembership(...)` yang dipakai dari dua jalur (sukses setValue
+      + fallback); error lain tetap tampil sebagai error. Rules ketiga path
+      kedua lolos bila owner == auth.uid (members/keys) dan auth.uid == $uid
+      (users). TIDAK ADA perubahan Rules.
+    - **Keamanan:** membuat kunci room baru di jalur ini AMAN — dalam keadaan
+      deadlock tidak ada perangkat yang bisa mengaktivasi room (aktivasi
+      butuh mapping `users/$uid/rooms/$roomId` yang justru tidak ada),
+      jadi tidak ada perangkat yang menyimpan kunci lama.
+    - **Tes:** `SyncUtils.isPermissionDeniedCode(code)` murni + konstanta
+      `RTDB_PERMISSION_DENIED_CODE` (-3, dibuktikan sama dengan
+      `DatabaseError.PERMISSION_DENIED` oleh tes); 2 tes baru di
+      `SyncUtilsTest` (cocok untuk -3, tolak OPERATION_FAILED/DISCONNECTED/
+      UNAVAILABLE/UNKNOWN_ERROR/0). Batasan jujur: alur callback Firebase
+      sendiri tidak bisa diuji tanpa emulator; yang diuji fungsi keputusannya.
+    - **Audit setValue lain (tidak ada yang perlu diperbaiki):**
+      `registerDevice` (users/$uid/devices), `approveJoin`
+      (users/$uid/rooms), `requestJoin` (joinRequests/$uid) — Rules-nya
+      tanpa guard `!data.exists()`, tulis ulang selalu diizinkan; clip
+      memakai `push()` (child baru tiap tulis). Hanya meta room yang
+      memakai aturan `!data.exists()` di `owner`.
+    - **Verifikasi di HP (tugas user):** sign-in sebagai
+      sahalpanglima@gmail.com → log menunjukkan "Meta room sudah ada di
+      server, melanjutkan pembuatan..." lalu "Ruang sync dibuat" / "Room
+      aktif" → header "Room aktif: Ruang Utama" → tombol "Buat Kode Invite"
+      aktif → kode 8 karakter muncul. Akun utama
+      (sahal.mahfudh.id@gmail.com) tidak terdampak perbaikannya.

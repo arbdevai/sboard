@@ -35,6 +35,25 @@ object SyncUtils {
 
     fun personalRoomId(uid: String): String = PERSONAL_ROOM_PREFIX + uid
 
+    /**
+     * Kode error RTDB untuk PERMISSION_DENIED (DatabaseError.PERMISSION_DENIED).
+     * Ditulis sebagai literal supaya file ini tetap bebas dependensi SDK Firebase
+     * dan bisa di-unit-test di JVM biasa; kesamaannya dengan konstanta SDK
+     * dibuktikan oleh tes.
+     */
+    const val RTDB_PERMISSION_DENIED_CODE: Int = -3
+
+    /**
+     * Apakah kode error RTDB adalah PERMISSION_DENIED.
+     * Dipakai di createPersonalRoom: tulis meta room ditolak Rules bila owner
+     * sudah ada, dan satu-satunya cara mendeteksi dengan pasti adalah kode
+     * error dari DatabaseError (API callback setValue mengembalikannya; API
+     * Task hanya memberi DatabaseException yang pesannya tidak membawa kode —
+     * DatabaseError.fromException selalu mengembalikan USER_CODE_EXCEPTION,
+     * diverifikasi dari sumber SDK firebase-android-sdk).
+     */
+    fun isPermissionDeniedCode(code: Int): Boolean = code == RTDB_PERMISSION_DENIED_CODE
+
     /** Kode invite acak 8 karakter dari alfabet yang tidak ambigu. */
     fun generateInviteCode(random: SecureRandom = SecureRandom()): String {
         val alphabet = INVITE_CODE_ALPHABET

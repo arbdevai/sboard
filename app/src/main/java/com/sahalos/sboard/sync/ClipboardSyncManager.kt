@@ -573,29 +573,64 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         )
         // Tulis meta dulu: Rules hanya mengizinkan tulis members kalau node
         // owner sudah ada (aturan dicek terhadap state sebelum tulis).
-        database.getReference("rooms").child(roomId).setValue(meta)
+        // v1.0.46: pakai API callback (bukan Task) supaya kegagalan membawa
+        // DatabaseError dengan kode — API Task hanya memberi DatabaseException
+        // yang pesannya tidak membawa kode (DatabaseError.fromException selalu
+        // mengembalikan USER_CODE_EXCEPTION; diverifikasi dari sumber SDK).
+        database.getReference("rooms").child(roomId).setValue(meta) { error, _ ->
+            if (error == null) {
+                writeRoomMembership(userUid, roomId, key, encKey, pubKeyB64, now, email)
+            } else if (SyncUtils.isPermissionDeniedCode(error.code)) {
+                // Meta room SUDAH ADA di server (percobaan pembuatan sebelumnya
+                // berhenti di tengah: meta berhasil, update members/keys/mapping
+                // tidak pernah selesai), sementara users/$uid/rooms/$roomId
+                // tidak ada. Rules owner (!data.exists()) menolak tulis ulang
+                // meta, jadi menyerah di sini = deadlock permanen. Lanjutkan
+                // langsung ke update members/keys/mapping: rules ketiga path
+                // itu lolos bila owner == auth.uid. Membuat kunci baru di sini
+                // aman: dalam keadaan ini tidak ada perangkat yang bisa
+                // mengaktivasi room (aktivasi butuh mapping
+                // users/$uid/rooms/$roomId yang justru tidak ada), jadi tidak
+                // ada perangkat yang menyimpan kunci lama.
+                SyncLog.log("Room", "Meta room sudah ada di server, melanjutkan pembuatan...")
+                writeRoomMembership(userUid, roomId, key, encKey, pubKeyB64, now, email)
+            } else {
+                setStatus("Gagal membuat ruang sync: ${error.message}")
+            }
+        }
+    }
+
+    /**
+     * Langkah kedua pembuatan room pribadi: tulis members/keys + mapping
+     * users/$uid/rooms/$roomId. Dipakai dari dua jalur — sukses setValue meta
+     * maupun fallback v1.0.46 saat meta sudah ada di server.
+     */
+    private fun writeRoomMembership(
+        userUid: String,
+        roomId: String,
+        key: ByteArray,
+        encKey: String,
+        pubKeyB64: String,
+        now: Long,
+        email: String
+    ) {
+        val updates = mapOf<String, Any?>(
+            "rooms/$roomId/members/$userUid" to mapOf<String, Any>(
+                "joinedAt" to now,
+                "email" to email,
+                "pubKey" to pubKeyB64,
+                "oaepSha1" to keyStore.isLegacyCrypto()
+            ),
+            "rooms/$roomId/keys/$userUid" to encKey,
+            "users/$userUid/rooms/$roomId" to true
+        )
+        database.reference.updateChildren(updates)
             .addOnSuccessListener {
-                val updates = mapOf<String, Any?>(
-                    "rooms/$roomId/members/$userUid" to mapOf<String, Any>(
-                        "joinedAt" to now,
-                        "email" to email,
-                        "pubKey" to pubKeyB64,
-                        "oaepSha1" to keyStore.isLegacyCrypto()
-                    ),
-                    "rooms/$roomId/keys/$userUid" to encKey,
-                    "users/$userUid/rooms/$roomId" to true
-                )
-                database.reference.updateChildren(updates)
-                    .addOnSuccessListener {
-                        keyStore.storeRoomKey(roomId, key)
-                        roomKey = key
-                        SyncLog.log("Room", "Ruang sync dibuat, kunci tersimpan di perangkat.")
-                        scope.launch { activateStoredOrPersonal(userUid) }
-                        setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
-                    }
-                    .addOnFailureListener { e ->
-                        setStatus("Gagal membuat ruang sync: ${e.message}")
-                    }
+                keyStore.storeRoomKey(roomId, key)
+                roomKey = key
+                SyncLog.log("Room", "Ruang sync dibuat, kunci tersimpan di perangkat.")
+                scope.launch { activateStoredOrPersonal(userUid) }
+                setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
             }
             .addOnFailureListener { e ->
                 setStatus("Gagal membuat ruang sync: ${e.message}")
