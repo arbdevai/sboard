@@ -1102,3 +1102,7 @@
       (3) updater menolak semua APK (fail-closed).
     - **Yang TIDAK diubah:** perilaku modern (semua jalur baru di-guard
       SDK_INT), AppLinkUrlError + LongLogTag (sudah ada, di luar scope).
+    - **Bag.4 HIJAU (run 46834893910, commit 0048d0b7, 2026-12-02).**
+    - **Bag.4b HIJAU (run 46836057242, commit 9613e71, 2026-12-02):**
+      laporan lint legacy run ini menunjukkan **NewApi = 0** (modern juga
+      0) — gerbang NewApi legacy TERTUTUP. 7 temuan dari Bag.4 resmi nol.
