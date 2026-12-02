@@ -153,10 +153,12 @@ class SyncUtilsTest {
         )
     }
 
-    // v1.0.46: keputusan fallback pembuatan room — tulis meta ditolak bila
-    // owner sudah ada, dan hanya PERMISSION_DENIED yang boleh dilanjutkan ke
-    // update members/keys/mapping. Konstanta SDK diakses di sini hanya sebagai
-    // literal int (compile-time constant) sehingga tes tetap jalan di JVM.
+    // v1.0.46/47: keputusan fallback pembuatan room — hanya PERMISSION_DENIED
+    // yang boleh dilanjutkan ke langkah berikut (v1.0.47: langkah owner
+    // dilanjutkan bila ditolak, karena owner mungkin sudah ada milik sendiri
+    // sementara Rules live belum diperbarui). Konstanta SDK diakses di sini
+    // hanya sebagai literal int (compile-time constant) sehingga tes tetap
+    // jalan di JVM.
     // Batasan: alur Firebase-nya sendiri (callback setValue -> helper) tidak
     // bisa diuji tanpa emulator; yang diuji adalah fungsi keputusannya.
     @Test
@@ -172,5 +174,33 @@ class SyncUtilsTest {
         assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.UNAVAILABLE))
         assertFalse(SyncUtils.isPermissionDeniedCode(DatabaseError.UNKNOWN_ERROR))
         assertFalse(SyncUtils.isPermissionDeniedCode(0))
+    }
+
+    // v1.0.47: kebijakan repair ruang pribadi — fungsi murni.
+    // Batasan: rantai tulis Firebase-nya sendiri (callback setValue per
+    // langkah) tidak bisa diuji tanpa emulator; yang diuji adalah fungsi
+    // keputusannya. Bukti perilaku tulis ada di STATE.md Entri 49 (hasil
+    // replay emulator RTDB).
+    @Test
+    fun isPersonalRoom_matchesOwnRoomOnly() {
+        assertTrue(SyncUtils.isPersonalRoom("personal_uid123", "uid123"))
+        assertFalse(SyncUtils.isPersonalRoom("personal_uid123", "uid999"))
+        assertFalse(SyncUtils.isPersonalRoom("room_lain", "uid123"))
+        assertFalse(SyncUtils.isPersonalRoom("", "uid123"))
+    }
+
+    @Test
+    fun shouldRepairPersonalRoom_onlyWhenMappingKnownMissing() {
+        // Repair bila kunci lokal ada DAN mapping diketahui tidak ada.
+        assertTrue(SyncUtils.shouldRepairPersonalRoom(localKeyExists = true, mappingExists = false))
+        // Mapping ada -> tidak perlu repair.
+        assertFalse(SyncUtils.shouldRepairPersonalRoom(localKeyExists = true, mappingExists = true))
+        // Mapping belum diketahui (server tak terjangkau) -> jangan repair,
+        // aktivasi lokal tetap jalan.
+        assertFalse(SyncUtils.shouldRepairPersonalRoom(localKeyExists = true, mappingExists = null))
+        // Tanpa kunci lokal tidak ada yang bisa di-repair.
+        assertFalse(SyncUtils.shouldRepairPersonalRoom(localKeyExists = false, mappingExists = false))
+        assertFalse(SyncUtils.shouldRepairPersonalRoom(localKeyExists = false, mappingExists = true))
+        assertFalse(SyncUtils.shouldRepairPersonalRoom(localKeyExists = false, mappingExists = null))
     }
 }

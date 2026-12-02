@@ -35,6 +35,19 @@ object SyncUtils {
 
     fun personalRoomId(uid: String): String = PERSONAL_ROOM_PREFIX + uid
 
+    /** Apakah roomId adalah ruang pribadi milik uid ini. */
+    fun isPersonalRoom(roomId: String, uid: String): Boolean = roomId == personalRoomId(uid)
+
+    /**
+     * Apakah ruang pribadi perlu di-repair dari kunci lokal (v1.0.47).
+     * Repair hanya bila mapping server SUDAH DIKETAHUI tidak ada
+     * (mappingExists == false). Bila mapping ada (true) atau belum diketahui
+     * (null — mis. server sesaat tak terjangkau), jangan repair: aktivasi
+     * lokal tetap jalan dan repair dicoba lagi di kesempatan berikut.
+     */
+    fun shouldRepairPersonalRoom(localKeyExists: Boolean, mappingExists: Boolean?): Boolean =
+        localKeyExists && mappingExists == false
+
     /**
      * Kode error RTDB untuk PERMISSION_DENIED (DatabaseError.PERMISSION_DENIED).
      * Ditulis sebagai literal supaya file ini tetap bebas dependensi SDK Firebase
@@ -45,12 +58,14 @@ object SyncUtils {
 
     /**
      * Apakah kode error RTDB adalah PERMISSION_DENIED.
-     * Dipakai di createPersonalRoom: tulis meta room ditolak Rules bila owner
-     * sudah ada, dan satu-satunya cara mendeteksi dengan pasti adalah kode
-     * error dari DatabaseError (API callback setValue mengembalikannya; API
-     * Task hanya memberi DatabaseException yang pesannya tidak membawa kode —
-     * DatabaseError.fromException selalu mengembalikan USER_CODE_EXCEPTION,
-     * diverifikasi dari sumber SDK firebase-android-sdk).
+     * Dipakai di rantai pembuatan room (v1.0.47): langkah owner dilanjutkan
+     * walau ditolak PERMISSION_DENIED (owner mungkin sudah ada milik sendiri
+     * sementara Rules live belum diperbarui). Satu-satunya cara mendeteksi
+     * dengan pasti adalah kode error dari DatabaseError (API callback
+     * setValue mengembalikannya; API Task hanya memberi DatabaseException
+     * yang pesannya tidak membawa kode — DatabaseError.fromException selalu
+     * mengembalikan USER_CODE_EXCEPTION, diverifikasi dari sumber SDK
+     * firebase-android-sdk).
      */
     fun isPermissionDeniedCode(code: Int): Boolean = code == RTDB_PERMISSION_DENIED_CODE
 

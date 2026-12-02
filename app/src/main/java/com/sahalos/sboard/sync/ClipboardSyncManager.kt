@@ -16,6 +16,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.Query
 import com.google.firebase.database.ValueEventListener
@@ -222,6 +223,9 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
 
     /** Permintaan gabung yang sedang diproses (anti approve ganda). */
     private val approvalsInFlight = mutableSetOf<String>()
+
+    /** Satu pembuatan/repair room pribadi sedang berjalan (v1.0.47). */
+    private val roomSetupInFlight = AtomicBoolean(false)
 
     /** Guard loop: teks yang baru saja ditulis dari clip remote. */
     private var lastInjectedText: String? = null
@@ -525,6 +529,11 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         if (localKey != null) {
             roomKey = localKey
             SyncLog.log("Room", "Kunci ruang pribadi ditemukan di perangkat.")
+            // v1.0.47: kunci lokal ada belum tentu berarti server lengkap —
+            // mapping bisa hilang (pembuatan berhenti di tengah). Verifikasi
+            // + repair di latar belakang; aktivasi tidak diblokir bila
+            // server sesaat tak terjangkau.
+            verifyAndRepairPersonalRoom(userUid, roomId)
             scope.launch { activateStoredOrPersonal(userUid) }
             return
         }
@@ -544,6 +553,34 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             }
     }
 
+    /**
+     * Verifikasi mapping users/$uid/rooms/$roomId untuk ruang pribadi, lalu
+     * repair bila tidak ada. Hanya untuk ruang pribadi (roomId ==
+     * personalRoomId(uid)) — repair menulis owner, jadi tidak boleh jalan
+     * untuk room orang lain. Repair memakai kunci lokal yang sudah ada
+     * (bukan kunci baru) supaya perangkat lain yang memegang kunci lama
+     * tidak kehilangan akses.
+     */
+    private fun verifyAndRepairPersonalRoom(userUid: String, roomId: String) {
+        if (!SyncUtils.isPersonalRoom(roomId, userUid)) return
+        val localKey = keyStore.getRoomKey(roomId) ?: return
+        database.getReference("users").child(userUid).child("rooms").child(roomId).get()
+            .addOnSuccessListener { snapshot ->
+                if (!SyncUtils.shouldRepairPersonalRoom(
+                        localKeyExists = true,
+                        mappingExists = snapshot.exists()
+                    )
+                ) return@addOnSuccessListener
+                SyncLog.log("Room", "Mapping ruang pribadi tidak ada di server, memperbaiki...")
+                repairPersonalRoom(userUid, roomId, localKey)
+            }
+            .addOnFailureListener { e ->
+                // Server sesaat tak terjangkau: jangan blokir aktivasi.
+                // Repair dicoba lagi saat sign-in/aktivasi berikutnya.
+                Log.w(TAG, "Verifikasi mapping ruang pribadi gagal: ${e.message}")
+            }
+    }
+
     private fun activateStoredOrPersonal(userUid: String) {
         scope.launch {
             val stored = preferences.syncActiveRoomId.firstOrNull()
@@ -552,6 +589,28 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         }
     }
 
+    /** Konteks satu percobaan pembuatan/repair ruang pribadi (v1.0.47). */
+    private class RoomSetupContext(
+        val userUid: String,
+        val roomId: String,
+        val key: ByteArray,
+        val encKey: String,
+        val pubKeyB64: String,
+        val now: Long,
+        val email: String
+    )
+
+    /**
+     * Buat ruang pribadi dari nol (tidak ada kunci lokal): kunci room baru
+     * digenerate, lalu tulis bertahap owner → name → members → keys →
+     * mapping (lihat runRoomSetup).
+     *
+     * v1.0.47: setValue({name, owner}) di level rooms/$roomId TIDAK PERNAH
+     * lolos Rules — tidak ada .write di level room, dan rules child tidak
+     * dievaluasi untuk tulis di parent (dibuktikan emulator RTDB, STATE.md
+     * Entri 49). Karena itu meta ditulis sebagai dua tulis single-path
+     * (owner dulu, lalu name), dan tiap langkah bisa diulang sendiri-sendiri.
+     */
     private fun createPersonalRoom(userUid: String, roomId: String) {
         val key = ClipboardCrypto.generateRoomKey()
         val pubKeyB64 = keyStore.getDevicePublicKeyB64()
@@ -565,76 +624,186 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             return
         }
         val encKey = ClipboardCrypto.encryptRoomKeyForMember(key, publicKey, keyStore.isLegacyCrypto())
-        val now = System.currentTimeMillis()
-        val email = auth.currentUser?.email ?: ""
-        val meta = mapOf<String, Any>(
-            "name" to SyncUtils.PERSONAL_ROOM_NAME,
-            "owner" to userUid
+        val ctx = RoomSetupContext(
+            userUid = userUid,
+            roomId = roomId,
+            key = key,
+            encKey = encKey,
+            pubKeyB64 = pubKeyB64,
+            now = System.currentTimeMillis(),
+            email = auth.currentUser?.email ?: ""
         )
-        // Tulis meta dulu: Rules hanya mengizinkan tulis members kalau node
-        // owner sudah ada (aturan dicek terhadap state sebelum tulis).
-        // v1.0.46: pakai API callback (bukan Task) supaya kegagalan membawa
-        // DatabaseError dengan kode — API Task hanya memberi DatabaseException
-        // yang pesannya tidak membawa kode (DatabaseError.fromException selalu
-        // mengembalikan USER_CODE_EXCEPTION; diverifikasi dari sumber SDK).
-        database.getReference("rooms").child(roomId).setValue(meta) { error, _ ->
+        runRoomSetup(ctx)
+    }
+
+    /**
+     * Repair ruang pribadi yang kuncinya sudah ada di perangkat ini:
+     * jalankan rantai tulis yang sama dengan kunci LAMA (bukan kunci baru),
+     * supaya perangkat lain yang memegang kunci lama tetap bisa membaca
+     * clip. Dipakai saat mapping users/$uid/rooms/$roomId tidak ada di
+     * server padahal kunci lokal ada.
+     */
+    private fun repairPersonalRoom(userUid: String, roomId: String, localKey: ByteArray) {
+        val pubKeyB64 = keyStore.getDevicePublicKeyB64()
+        if (pubKeyB64 == null) {
+            setStatus("Gagal membuat kunci perangkat.")
+            return
+        }
+        val publicKey = parsePublicKey(pubKeyB64)
+        if (publicKey == null) {
+            setStatus("Gagal membuat kunci perangkat.")
+            return
+        }
+        val encKey = ClipboardCrypto.encryptRoomKeyForMember(localKey, publicKey, keyStore.isLegacyCrypto())
+        val ctx = RoomSetupContext(
+            userUid = userUid,
+            roomId = roomId,
+            key = localKey,
+            encKey = encKey,
+            pubKeyB64 = pubKeyB64,
+            now = System.currentTimeMillis(),
+            email = auth.currentUser?.email ?: ""
+        )
+        runRoomSetup(ctx)
+    }
+
+    /**
+     * Rantai tulis pembuatan/repair room pribadi, satu langkah single-path
+     * per giliran: owner → name → members → keys → mapping
+     * users/$uid/rooms/$roomId. Tiap langkah mencatat mulai/sukses/gagal
+     * beserta kode error di SyncLog; langkah yang sudah sukses bertahan,
+     * percobaan berikutnya mengulang hanya langkah yang kurang (idempotent).
+     * Guard: satu percobaan dalam satu waktu (roomSetupInFlight), dan
+     * callback diabaikan bila uid berubah di tengah jalan (sign-out/in —
+     * pola log 18:57 v1.0.46).
+     */
+    private fun runRoomSetup(ctx: RoomSetupContext) {
+        if (!roomSetupInFlight.compareAndSet(false, true)) {
+            SyncLog.log("Room", "Pembuatan room sudah berjalan, pemicu ganda diabaikan.")
+            return
+        }
+        writeRoomOwnerStep(ctx)
+    }
+
+    private fun finishRoomSetup() {
+        roomSetupInFlight.set(false)
+    }
+
+    /**
+     * Satu langkah tulis single-path dalam rantai pembuatan room.
+     * Pakai API callback (bukan Task) supaya kegagalan membawa kode error.
+     * Bila uid berubah di tengah jalan, callback diabaikan (stale guard).
+     * `continueOnPermissionDenied`: true hanya untuk langkah owner — bila
+     * owner sudah ada milik sendiri tapi Rules live belum diperbarui
+     * (aturan lama `!data.exists()`), lanjut ke langkah berikut yang akan
+     * lolos karena owner == auth.uid; bila owner milik orang lain, langkah
+     * name/members akan gagal dengan pesan yang menyebut langkahnya.
+     */
+    private fun writeRoomStep(
+        label: String,
+        ref: DatabaseReference,
+        value: Any,
+        startUid: String,
+        continueOnPermissionDenied: Boolean,
+        onSuccess: () -> Unit
+    ) {
+        if (uid != startUid) {
+            SyncLog.log("Room", "$label dibatalkan: akun berubah di tengah pembuatan.")
+            finishRoomSetup()
+            return
+        }
+        SyncLog.log("Room", "$label...")
+        ref.setValue(value) { error, _ ->
+            if (uid != startUid) {
+                SyncLog.log("Room", "$label dibatalkan: akun berubah di tengah pembuatan.")
+                finishRoomSetup()
+                return@setValue
+            }
             if (error == null) {
-                writeRoomMembership(userUid, roomId, key, encKey, pubKeyB64, now, email)
-            } else if (SyncUtils.isPermissionDeniedCode(error.code)) {
-                // Meta room SUDAH ADA di server (percobaan pembuatan sebelumnya
-                // berhenti di tengah: meta berhasil, update members/keys/mapping
-                // tidak pernah selesai), sementara users/$uid/rooms/$roomId
-                // tidak ada. Rules owner (!data.exists()) menolak tulis ulang
-                // meta, jadi menyerah di sini = deadlock permanen. Lanjutkan
-                // langsung ke update members/keys/mapping: rules ketiga path
-                // itu lolos bila owner == auth.uid. Membuat kunci baru di sini
-                // aman: dalam keadaan ini tidak ada perangkat yang bisa
-                // mengaktivasi room (aktivasi butuh mapping
-                // users/$uid/rooms/$roomId yang justru tidak ada), jadi tidak
-                // ada perangkat yang menyimpan kunci lama.
-                SyncLog.log("Room", "Meta room sudah ada di server, melanjutkan pembuatan...")
-                writeRoomMembership(userUid, roomId, key, encKey, pubKeyB64, now, email)
+                SyncLog.log("Room", "$label berhasil.")
+                onSuccess()
+            } else if (continueOnPermissionDenied && SyncUtils.isPermissionDeniedCode(error.code)) {
+                SyncLog.log(
+                    "Room",
+                    "$label ditolak (kode ${error.code}) — owner mungkin sudah ada, lanjut ke langkah berikut."
+                )
+                onSuccess()
             } else {
-                setStatus("Gagal membuat ruang sync: ${error.message}")
+                SyncLog.log("Room", "$label gagal (kode ${error.code}): ${error.message}")
+                setStatus("$label gagal: ${error.message} (kode ${error.code})")
+                finishRoomSetup()
             }
         }
     }
 
-    /**
-     * Langkah kedua pembuatan room pribadi: tulis members/keys + mapping
-     * users/$uid/rooms/$roomId. Dipakai dari dua jalur — sukses setValue meta
-     * maupun fallback v1.0.46 saat meta sudah ada di server.
-     */
-    private fun writeRoomMembership(
-        userUid: String,
-        roomId: String,
-        key: ByteArray,
-        encKey: String,
-        pubKeyB64: String,
-        now: Long,
-        email: String
-    ) {
-        val updates = mapOf<String, Any?>(
-            "rooms/$roomId/members/$userUid" to mapOf<String, Any>(
-                "joinedAt" to now,
-                "email" to email,
-                "pubKey" to pubKeyB64,
-                "oaepSha1" to keyStore.isLegacyCrypto()
-            ),
-            "rooms/$roomId/keys/$userUid" to encKey,
-            "users/$userUid/rooms/$roomId" to true
+    private fun writeRoomOwnerStep(ctx: RoomSetupContext) {
+        writeRoomStep(
+            label = "Menulis owner room",
+            ref = database.getReference("rooms").child(ctx.roomId).child("owner"),
+            value = ctx.userUid,
+            startUid = ctx.userUid,
+            continueOnPermissionDenied = true,
+            onSuccess = { writeRoomNameStep(ctx) }
         )
-        database.reference.updateChildren(updates)
-            .addOnSuccessListener {
-                keyStore.storeRoomKey(roomId, key)
-                roomKey = key
-                SyncLog.log("Room", "Ruang sync dibuat, kunci tersimpan di perangkat.")
-                scope.launch { activateStoredOrPersonal(userUid) }
-                setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
-            }
-            .addOnFailureListener { e ->
-                setStatus("Gagal membuat ruang sync: ${e.message}")
-            }
+    }
+
+    private fun writeRoomNameStep(ctx: RoomSetupContext) {
+        writeRoomStep(
+            label = "Menulis nama room",
+            ref = database.getReference("rooms").child(ctx.roomId).child("name"),
+            value = SyncUtils.PERSONAL_ROOM_NAME,
+            startUid = ctx.userUid,
+            continueOnPermissionDenied = false,
+            onSuccess = { writeRoomMemberStep(ctx) }
+        )
+    }
+
+    private fun writeRoomMemberStep(ctx: RoomSetupContext) {
+        val member = mapOf<String, Any>(
+            "joinedAt" to ctx.now,
+            "email" to ctx.email,
+            "pubKey" to ctx.pubKeyB64,
+            "oaepSha1" to keyStore.isLegacyCrypto()
+        )
+        writeRoomStep(
+            label = "Menulis anggota room",
+            ref = database.getReference("rooms").child(ctx.roomId).child("members").child(ctx.userUid),
+            value = member,
+            startUid = ctx.userUid,
+            continueOnPermissionDenied = false,
+            onSuccess = { writeRoomKeyStep(ctx) }
+        )
+    }
+
+    private fun writeRoomKeyStep(ctx: RoomSetupContext) {
+        writeRoomStep(
+            label = "Menulis kunci room",
+            ref = database.getReference("rooms").child(ctx.roomId).child("keys").child(ctx.userUid),
+            value = ctx.encKey,
+            startUid = ctx.userUid,
+            continueOnPermissionDenied = false,
+            onSuccess = { writeRoomMappingStep(ctx) }
+        )
+    }
+
+    private fun writeRoomMappingStep(ctx: RoomSetupContext) {
+        writeRoomStep(
+            label = "Menulis mapping room",
+            ref = database.getReference("users").child(ctx.userUid).child("rooms").child(ctx.roomId),
+            value = true,
+            startUid = ctx.userUid,
+            continueOnPermissionDenied = false,
+            onSuccess = { finishRoomSetupSuccess(ctx) }
+        )
+    }
+
+    private fun finishRoomSetupSuccess(ctx: RoomSetupContext) {
+        keyStore.storeRoomKey(ctx.roomId, ctx.key)
+        roomKey = ctx.key
+        SyncLog.log("Room", "Ruang sync dibuat, kunci tersimpan di perangkat.")
+        finishRoomSetup()
+        scope.launch { activateStoredOrPersonal(ctx.userUid) }
+        setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
     }
 
     /** Ambil kunci ruangan milik perangkat ini dari node keys/{uid}. */
@@ -687,6 +856,12 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             SyncLog.log("Room", "Room aktif: $roomId.")
             attachRoomListeners(roomId, userUid)
             applySyncState()
+            // v1.0.47: ruang pribadi yang aktif dari kunci lokal belum tentu
+            // lengkap di server (mapping bisa hilang) — verifikasi + repair
+            // di latar belakang tanpa memblokir aktivasi. Untuk room orang
+            // lain verifyAndRepairPersonalRoom langsung return (bukan ruang
+            // pribadi), jadi aman dipanggil di sini.
+            verifyAndRepairPersonalRoom(userUid, roomId)
             return
         }
         fetchOwnRoomKey(userUid, roomId)
@@ -918,8 +1093,19 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     detachKeyListener()
                     // Daftarkan room ini di node users sendiri (Rules: tiap
                     // user hanya boleh menulis node users-nya sendiri).
+                    // v1.0.47: kegagalan tulis dicatat dengan kode error —
+                    // bila mapping tidak tertulis, repair idempotent di
+                    // sign-in/aktivasi berikut akan menulisnya ulang.
                     database.getReference("users").child(userUid).child("rooms")
-                        .child(roomId).setValue(true)
+                        .child(roomId).setValue(true) { error, _ ->
+                            if (error != null) {
+                                SyncLog.log(
+                                    "Room",
+                                    "Gagal menulis mapping room setelah gabung " +
+                                        "(kode ${error.code}): ${error.message}"
+                                )
+                            }
+                        }
                     // Jadikan room yang baru diikuti sebagai room aktif.
                     scope.launch {
                         preferences.setSyncActiveRoom(roomId)

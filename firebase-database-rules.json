@@ -50,7 +50,7 @@
         },
         "owner": {
           ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
-          ".write": "auth != null && !data.exists() && newData.val() == auth.uid"
+          ".write": "auth != null && (!data.exists() || data.val() == auth.uid) && newData.val() == auth.uid"
         }
       }
     },
