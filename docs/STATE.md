@@ -986,3 +986,10 @@
       `<flavor><BuildType>Implementation` di blok dependencies;
       untuk dependensi debug tanpa versi yang ikut BOM, pakai
       debugImplementation biasa.
+    - **Bag.2 HIJAU (run 46831965523, commit f17c5f2d, 2026-12-02):**
+      `testModernDebugUnitTest` + `testLegacyDebugUnitTest` lolos,
+      `lintModernRelease` + `lintLegacyRelease` jalan,
+      `assembleModernRelease` + `assembleLegacyRelease` sukses.
+      **Pembuktian toolchain SELESAI: Kotlin 2.4.0 + Compose compiler
+      2.4.0 BISA build runtime Compose 1.8.1 (legacy)** — risiko terbuka
+      dari Bagian 0 tertutup, tidak perlu fallback modul/repo terpisah.
