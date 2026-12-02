@@ -971,3 +971,18 @@
     - **Aturan permanen:** di Kotlin DSL, konfigurasi hasil flavor /
       build-type WAJIB bentuk string; jangan pernah tulis
       `modernImplementation(...)` polos. Dicatat juga di AGENTS.md.
+    - **Lanjutan (run 46831102395, commit 2b146b16):** bentuk string
+      lolos compile script, tapi gagal di langkah unit test —
+      `Configuration with name 'modernDebugImplementation' not found`
+      (baris 148). Penyebab: AGP 9 membuat konfigurasi
+      flavor+buildType (modernDebugImplementation, dst.) BELAKANGAN
+      (saat varian dibuat, setelah evaluasi project), sementara
+      konfigurasi per-flavor saja (modernImplementation) sudah ada
+      saat blok dependencies dievaluasi. Perbaikan: ui-tooling jadi
+      `debugImplementation` biasa (tanpa versi, ikut BOM) — versi
+      tetap per varian karena platform() di modern/legacyImplementation
+      men-constrain graph variannya masing-masing (mekanisme yang sama
+      seperti implementation(ui)). Aturan: JANGAN pakai konfigurasi
+      `<flavor><BuildType>Implementation` di blok dependencies;
+      untuk dependensi debug tanpa versi yang ikut BOM, pakai
+      debugImplementation biasa.

@@ -143,9 +143,16 @@ dependencies {
     implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.play.services.auth)
 
-    // ui-tooling versi mengikuti BOM masing-masing varian (1.13.0 modern,
-    // 1.8.1 legacy) — karena itu per flavor, bukan debugImplementation.
-    "modernDebugImplementation"(libs.androidx.compose.ui.tooling)
-    "legacyDebugImplementation"(libs.androidx.compose.ui.tooling)
+    // ui-tooling TANPA versi (ikut BOM) — sebagai debugImplementation
+    // biasa, bukan per flavor: konfigurasi modernDebugImplementation /
+    // legacyDebugImplementation BELUM ADA saat blok dependencies
+    // dievaluasi (AGP 9 membuatnya belakangan, saat varian dibuat),
+    // jadi add() ke sana gagal "Configuration ... not found" (CI
+    // 46831102395). debugImplementation diwarisi kedua varian, dan
+    // versinya tetap ikut BOM masing-masing flavor — platform()
+    // di modernImplementation/legacyImplementation men-constrain
+    // graph varian itu saja (mekanisme yang sama seperti
+    // implementation(ui) di atas).
+    debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }
