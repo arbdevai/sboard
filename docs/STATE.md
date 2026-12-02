@@ -762,3 +762,136 @@
       Pengaturan, tidak ada tombol back di halaman kategori, sign-in
       Google + sync 2 HP dengan google-services.json baru, updater
       v1.0.40 → v1.0.41). App Check enforcement tetap nonaktif.
+
+  - **Entri 34 — Flavor legacy Android 5: audit + rencana (Bagian 0, 2026-12-02):**
+    - **Keputusan user (2026-12-02 ~13:30 WIB):** Sboard dipisah jadi product
+      flavor legacy buat Android 5 (HP user Android 5.1.1 = API 22), di repo
+      yang sama, varian modern tidak terganggu. BUKAN turun minSdk global.
+      Tambahan user ~13:31 WIB: minSdk varian MODERN turun 30 → 29
+      (Android 10, buat HP teman user) — itu **Bagian 1**, dikerjakan SETELAH
+      Bagian 0 + lampu hijau parent, rilis v1.0.42. Baru kemudian
+      implementasi legacy.
+    - **(a) minSdk dependensi — dicek langsung dari AndroidManifest.xml
+      AAR-nya (bukan asumsi). Stack modern, lantai = API 24:**
+      Compose UI 1.13.0 (ui-android) 24, Material3 1.5.0 24,
+      firebase-auth 25.0.0 24, firebase-database 23.0.0 24,
+      firebase-appcheck-playintegrity 20.1.0 24, play-services-auth 21.3.0
+      21, core-ktx 1.17.0 21, datastore-preferences 1.1.7 19,
+      lifecycle-runtime-compose 2.9.4 21, activity-compose 1.11.0 21,
+      emoji2 1.5.0 21.
+    - **Stack legacy yang lolos API 21 (semua terverifikasi dari AAR):**
+      Compose BOM 2025.05.00 → UI-android 1.8.1 (21), Material3 1.3.2
+      (material3-android 1.3.0: 21); Firebase BoM 32.8.0 → auth 22.3.1
+      (19), database 20.3.1 (14), appcheck-playintegrity 17.1.2 (14);
+      activity-compose 1.9.3 (21), lifecycle-runtime-compose 2.8.7 (21),
+      ui-tooling 1.8.1 (21, debug). play-services-auth 21.3.0, core-ktx,
+      datastore, emoji2, serialization TIDAK perlu downgrade (minSdk ≤21).
+      Catatan: firebase-auth 23.x sudah minSdk 23 (23.2.0 terverifikasi 23),
+      jadi BoM 33.x TIDAK bisa dipakai legacy — harus BoM 32.8.0 atau pin
+      langsung auth 22.3.1 + database 20.3.1. firebase-auth 22.4.0 TIDAK
+      ADA (404 di Google Maven).
+    - **(b) Pemakaian API di atas 22 di kode — hampir bersih.** Satu-satunya
+      pelanggaran: `VibrationEffect.createOneShot` (API 26) di
+      SboardIME.kt:1572 → butuh guard runtime di legacy (fallback ke
+      `vibrate(long)` yang deprecated). Tidak ada @RequiresApi/@TargetApi,
+      tidak ada java.time, NotificationChannel, WindowInsetsController,
+      SplashScreen, POST_NOTIFICATIONS, getColor/getDrawable langsung,
+      Html.fromHtml, JobScheduler. UpdateManager sudah punya guard
+      SDK_INT >= O. Manifest bersih (hanya INTERNET,
+      REQUEST_INSTALL_PACKAGES, VIBRATE; roundIcon/hasFragileUserData
+      atribut inert di API lama).
+    - **Temuan besar: keyboard SELURUHNYA Compose.** SboardIME.kt
+      meng-host ComposeView (setContent) + ui/keyboard ~2.487 baris Compose
+      + Settings ~2.535 baris Compose = ~6.600 baris UI Compose. Opsi
+      "legacy tanpa Compose (View/XML)" DITOLAK — itu rewrite hampir
+      seluruh UI. Legacy WAJIB tetap Compose, yaitu 1.8.1.
+    - **(c) Toolchain — satu toolchain untuk dua flavor, DENGAN satu
+      risiko terbuka.** AGP 9.1.1 TIDAK punya lantai minSdk (minimum
+      terdokumentasi: Gradle 9.3.1, Build Tools 36.0.0, JDK 17, KGP
+      2.2.10). KGP ≥ 2.2.10 artinya Kotlin TIDAK BISA diturunkan di bawah
+      2.2.10 → legacy HARUS build dengan Kotlin 2.4.0 + Compose compiler
+      2.4.0 (compiler bawaan KGP sejak Kotlin 2.0). Kompatibilitas
+      compiler 2.4.0 vs runtime 1.8.1: tidak ada dokumen resmi yang
+      menyatakan batas bawah runtime untuk compiler 2.4.0; semua batas
+      bawah yang pernah didokumentasikan (era compiler 1.5.x) berada di
+      bawah 1.8.1 → sangat mungkin bisa, TAPI pembuktian akhir = CI build
+      flavor legacy (Bagian 2). Kalau CI membuktikan tidak kompatibel,
+      fallback-nya modul/repo terpisah dengan toolchain lama (AGP 8 +
+      Kotlin 2.1) — mahal, jangan ditempuh sebelum bukti CI.
+      Material3 1.3.2 mencakup semua komponen yang dipakai kode
+      (AlertDialog, Button, Card, Slider, Switch, TopAppBar incl.
+      topAppBarColors yang ada sejak 1.1.0, Linear/CircularProgressIndicator,
+      HorizontalDivider) dan semua API foundation/animation yang dipakai
+      (mutableFloatStateOf butuh runtime 1.7+ ✓, LazyVerticalGrid,
+      detectTapGestures, imePadding, AnimatedContent/togetherWith).
+      activity-compose 1.9.3 + lifecycle-runtime-compose 2.8.7 mencakup
+      BackHandler, rememberLauncherForActivityResult,
+      collectAsStateWithLifecycle, LocalLifecycleOwner.
+    - **(d) Firebase buat legacy — dua opsi, rekomendasi: PERTAHANKAN
+      (O1).** O1: Firebase BoM 32.8.0 + jalur kripto RSA (di bawah).
+      Tanpa bedah source set: yang berubah hanya versi dependensi per
+      flavor + SyncKeyStore. O2: sync DIMATIKAN di legacy — APK lebih
+      kecil, tanpa risiko Firebase lama, TAPI butuh bedah source set:
+      ClipboardSyncManager direferensikan 7 file (SboardIME,
+      SboardClipboardManager, ClipboardSyncSection, SettingsScreen,
+      MainActivity, ClipboardCrypto, SyncKeyStore) + SboardApplication
+      init Firebase. **Keputusan sync (O1 vs O2) menunggu parent/user.**
+    - **Kripto legacy (hanya bila O1):** SyncKeyStore memakai
+      KeyGenParameterSpec AES-GCM — kunci AES di Keystore baru ada API 23.
+      Di API 21-22: ganti master key dengan RSA-2048 di Keystore (ada
+      sejak API 18) + bungkus kunci AES ruangan dengan
+      RSA/ECB/OAEPWithSHA-1AndMGF1Padding (jalan di API 21; OAEP-SHA256
+      baru API 23). Implementasi di dalam SyncKeyStore.kt dengan guard
+      SDK_INT, tanpa split source set. Penurunan keamanan (OAEP-SHA1 vs
+      SHA256) dicatat eksplisit di kode + STATE.md saat implementasi.
+    - **SboardApplication / App Check di legacy:** Play Integrity di HP
+      API 22 dengan Play Services purba kemungkinan gagal ambil token —
+      enforcement NONAKTIF jadi tidak fatal (verifikasi di HP). Opsi:
+      lewati install AppCheckProviderFactory di flavor legacy
+      (BuildConfig.FLAVOR). Keputusan bareng O1/O2.
+    - **Rust (.so): TIDAK ada perubahan.** cargo-ndk default platform =
+      21 (meta.rs); CI memanggil `cargo ndk` tanpa --platform → .so sudah
+      API 21. Satu build .so dipakai kedua flavor.
+    - **google-services plugin 4.6.0:** tanpa minSdk; google-services.json
+      yang sama berlaku buat legacy (applicationId + sertifikat rilis
+      sama). Langkah CI "Decode google-services.json" + file debug
+      `app/src/debug/google-services.json` tetap berlaku (source set
+      debug dipakai semua flavor).
+    - **(e) versionCode + nama APK + updater — SKEMA YANG
+      DIREKOMENDASIKAN:** versionName SAMA untuk kedua track, rilis
+      lockstep (mis. v1.0.43 debut legacy). versionCode legacy = modern +
+      50000 (mis. modern 10043 → legacy 60043). Nama APK:
+      `Sboard-vX.Y.Z.apk` (modern) + `Sboard-vX.Y.Z-legacy.apk`
+      (legacy). **UpdateManager WAJIB diubah:** sekarang ia mengambil
+      aset .apk PERTAMA di releases/latest — dengan dua APK, ia harus
+      pilih berdasarkan SDK_INT (API < 24 → legacy, selainnya modern) dan
+      bila tidak ada aset yang cocok, laporkan UpToDate (jangan tawarkan
+      update yang tidak bisa diinstal). Perbandingan versi tetap pakai
+      versionName (sama di kedua track). Landing page docs/index.html
+      punya logika pilih-apk-pertama yang sama → perlu pilih sadar-API
+      (atau dua tombol unduh). Sertifikat rilis sama untuk kedua flavor
+      (keystore yang sama) — update lintas flavor tidak akan gagal
+      karena sertifikat, hanya karena versionCode (legacy lebih tinggi,
+      jadi sideload modern di atas legacy diblokir sebagai downgrade —
+      perilaku yang benar).
+    - **CI yang harus berubah (Bagian 2-4):** task jadi per-varian
+      (`testModernDebugUnitTest` + `testLegacyDebugUnitTest`,
+      `lintModernRelease` + `lintLegacyRelease`,
+      `assembleModernRelease` + `assembleLegacyRelease`); output APK di
+      `apk/modern/release/` + `apk/legacy/release/`; langkah rename +
+      publish rilis mengunggah DUA aset; timeout 25 → 40 menit; lint
+      NewApi untuk varian legacy harus diperiksa/dijadikan gerbang
+      (saat ini abortOnError=false, laporan saja).
+    - **Rencana bagian (setelah lampu hijau):** Bag.1 minSdk modern
+      30→29, rilis v1.0.42 (sudah diputuskan user). Bag.2 skeleton flavor
+      (modern + legacy, minSdk legacy 21, dependensi per flavor, CI dua
+      varian) — CI Bag.2 adalah pembuktian kompatibilitas compiler
+      2.4.0/runtime 1.8.1; bila gagal, BERHENTI dan putuskan ulang.
+      Bag.3 guard API + kripto legacy (+ App Check legacy). Bag.4
+      updater + landing page sadar-API. Bag.5 rilis v1.0.43 dua APK +
+      smoke test di HP Android 5.1.1 user.
+    - **Yang TIDAK diputuskan di sini (menunggu parent/user):** (1) sync
+      legacy O1 (pertahankan, Firebase lama + RSA) vs O2 (matikan);
+      (2) minSdk legacy 21 (rekomendasi: mencakup 5.0 + 5.1.1, tanpa
+      biaya tambahan) vs 22; (3) skema versionCode +50000 & nama
+      `-legacy`; (4) App Check di legacy: lewati vs pertahankan.
