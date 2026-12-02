@@ -57,11 +57,9 @@ android {
         abortOnError = false
     }
 
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDirs("src/main/jniLibs")
-        }
-    }
+    // v1.0.43 Bag.2 fix: blok sourceSets lama dihapus — `jniLibs.srcDirs`
+    // deprecated di AGP 9, dan `src/main/jniLibs` sudah lokasi default
+    // jniLibs, jadi tidak ada perubahan perilaku.
 
     signingConfigs {
         create("release") {
@@ -115,19 +113,19 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     // v1.0.43 Bag.2: versi berbeda per flavor — activity-compose dan
     // lifecycle-runtime-compose punya versi tertulis di katalog.
-    modernImplementation(libs.androidx.activity.compose)
-    legacyImplementation(libs.androidx.activity.compose.legacy)
+    "modernImplementation"(libs.androidx.activity.compose)
+    "legacyImplementation"(libs.androidx.activity.compose.legacy)
     // BOM Compose per flavor: modern 2026.11.01 (UI 1.13.0), legacy
     // 2025.05.00 (UI 1.8.1). Library Compose tanpa versi di bawah ini
     // di-resolve dari BOM masing-masing varian.
-    modernImplementation(platform(libs.androidx.compose.bom))
-    legacyImplementation(platform(libs.androidx.compose.bom.legacy))
+    "modernImplementation"(platform(libs.androidx.compose.bom))
+    "legacyImplementation"(platform(libs.androidx.compose.bom.legacy))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    modernImplementation(libs.androidx.lifecycle.runtime.compose)
-    legacyImplementation(libs.androidx.lifecycle.runtime.compose.legacy)
+    "modernImplementation"(libs.androidx.lifecycle.runtime.compose)
+    "legacyImplementation"(libs.androidx.lifecycle.runtime.compose.legacy)
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.emoji2)
@@ -138,8 +136,8 @@ dependencies {
     // BOM Firebase per flavor: modern 35.2.0 (auth 25.0.0), legacy 32.8.0
     // (auth 22.3.1). Library Firebase tanpa versi di-resolve dari BOM
     // masing-masing varian.
-    modernImplementation(platform(libs.firebase.bom))
-    legacyImplementation(platform(libs.firebase.bom.legacy))
+    "modernImplementation"(platform(libs.firebase.bom))
+    "legacyImplementation"(platform(libs.firebase.bom.legacy))
     implementation(libs.firebase.database)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.appcheck.playintegrity)
@@ -147,7 +145,7 @@ dependencies {
 
     // ui-tooling versi mengikuti BOM masing-masing varian (1.13.0 modern,
     // 1.8.1 legacy) — karena itu per flavor, bukan debugImplementation.
-    modernDebugImplementation(libs.androidx.compose.ui.tooling)
-    legacyDebugImplementation(libs.androidx.compose.ui.tooling)
+    "modernDebugImplementation"(libs.androidx.compose.ui.tooling)
+    "legacyDebugImplementation"(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

@@ -946,3 +946,28 @@
       substring "ksp" di file gradle — kata Indonesia "eksplisit"
       memicu false positive. Hindari kata itu di komentar file
       gradle; pakai "tertulis" sebagai gantinya.
+
+  - **Entri 37 — v1.0.43 Bag.2 FIX: konfigurasi per-flavor bentuk string (2026-12-02):**
+    - **CI merah (run 46829133429, job 143281539342, commit 3ea8067):**
+      script compilation app/build.gradle.kts gagal — `Unresolved
+      reference 'modernImplementation'` (baris 118, 123, 129, 141),
+      `'legacyImplementation'` (119, 124, 130, 142),
+      `'modernDebugImplementation'` (150), `'legacyDebugImplementation'`
+      (151). BUKAN masalah dependensi dan BUKAN masalah compiler
+      2.4.0 vs runtime 1.8.1 — build gagal di compile script, sebelum
+      compile Kotlin.
+    - **Penyebab pasti:** Kotlin DSL TIDAK menghasilkan accessor untuk
+      konfigurasi per-flavor (Groovy bisa, Kotlin tidak). AGP hanya
+      men-generate accessor untuk konfigurasi standar
+      (implementation, debugImplementation, ...).
+    - **Perbaikan:** semua 10 pemanggilan diubah ke bentuk string,
+      mis. `"modernImplementation"(libs.androidx.activity.compose)`,
+      `"legacyImplementation"(platform(...))`. Nama flavor, dependensi,
+      dan versi TIDAK berubah.
+    - **Bonus:** warning `jniLibs.srcDirs` deprecated di baris 62
+      diatasi dengan menghapus blok sourceSets — `src/main/jniLibs`
+      sudah lokasi default jniLibs AGP, jadi tanpa perubahan perilaku
+      (bukan menebak API `directories` yang baru).
+    - **Aturan permanen:** di Kotlin DSL, konfigurasi hasil flavor /
+      build-type WAJIB bentuk string; jangan pernah tulis
+      `modernImplementation(...)` polos. Dicatat juga di AGENTS.md.
