@@ -1048,3 +1048,33 @@
       artefak; diperbaiki di Bag.4 (betulkan path upload) supaya gerbang
       NewApi bisa diverifikasi. Satu-satunya warning di log lint adalah
       anjuran AGP soal compileSdk 37.1 (sudah ada sejak v1.0.40).
+
+  - **Entri 39 — v1.0.43 Bag.4: updater + landing page + workflow rilis sadar-API (2026-12-02):**
+    - **UpdateManager (in-app):** `checkForUpdates()` kini memilih aset
+      berdasarkan FLAVOR yang terpasang (`BuildConfig.FLAVOR`), bukan
+      SDK_INT semata — penyimpangan sadar dari brief, dengan alasan di
+      komentar kode: SDK_INT hanya proxy; kalau APK legacy di-sideload di
+      HP API >= 29, pilihan SDK akan mengambil APK modern (versionCode
+      10043 < 60043 → installer menolak sebagai downgrade), pilihan
+      flavor mengambil legacy (benar). Untuk perangkat target (API 22
+      legacy, API 29 modern) hasilnya sama. Bila tidak ada aset cocok →
+      UpToDate. Perbandingan versi tetap versionName (sama di kedua track).
+    - **Workflow rilis:** langkah "Rename APK with version" + "Publish
+      tagged release" dibuat sadar-flavor — modern →
+      `Sboard-${TAG}.apk`, legacy → `Sboard-${TAG}-legacy.apk`, publish
+      memakai glob `app/build/outputs/apk/*/release/*.apk` (dua aset).
+      Path lama `app/build/outputs/apk/release/` sudah tidak ada sejak
+      Bag.2. `generate_release_notes.py` tidak menyebut nama APK — tidak
+      diubah.
+    - **Bonus (bug Bag.2):** path artefak lint dibetulkan ke nama berkas
+      sebenarnya (`lint-results-modernRelease.html` /
+      `lint-results-legacyRelease.html`, camelCase) supaya laporan lint —
+      termasuk gerbang NewApi legacy — benar-benar ter-upload mulai run
+      ini.
+    - **Landing page (docs/index.html):** tombol unduh memilih aset
+      berdasarkan User-Agent pengunjung — Android < 10 → legacy
+      (Android 5–9 tidak bisa pakai modern minSdk 29), Android >= 10 /
+      bukan Android → modern. Diverifikasi dengan node (5 kasus UA:
+      5.1.1→legacy, 9→legacy, 10→modern, 14→modern, desktop→modern).
+      Fallback hardcode v1.0.41 (modern saja) tidak diubah — tidak ada
+      aset legacy v1.0.41. Teks LANGKAH 1 menyebut kedua nama berkas.

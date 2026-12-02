@@ -64,14 +64,23 @@ class UpdateManager(private val context: Context) {
             val body = json.optString("body", "Pembaruan rilis baru tersedia.")
             val publishedAt = json.optString("published_at", "")
 
-            // Find APK asset download URL
+            // v1.0.43 Bag.4: dua aset APK per rilis — pilih sesuai flavor
+            // yang TERPASANG (legacy <-> modern), BUKAN berdasarkan SDK_INT
+            // semata. SDK_INT hanya proxy; flavor adalah track persis
+            // aplikasi ini. Bedanya nyata kalau APK legacy di-sideload di
+            // HP API >= 29: pilihan SDK akan mengambil APK modern
+            // (versionCode 10043 < 60043 → installer menolak sebagai
+            // downgrade), pilihan flavor mengambil legacy (benar). Untuk
+            // dua perangkat target (API 22 legacy, API 29 modern) hasilnya
+            // sama. Bila tidak ada aset yang cocok, apkUrl tetap null →
+            // UpToDate (jangan tawarkan APK yang tidak bisa diinstal).
             var apkUrl: String? = null
             val assetsArray = json.optJSONArray("assets")
             if (assetsArray != null) {
                 for (i in 0 until assetsArray.length()) {
                     val asset = assetsArray.getJSONObject(i)
                     val assetName = asset.optString("name", "")
-                    if (assetName.endsWith(".apk", ignoreCase = true)) {
+                    if (isMatchingApkAsset(assetName)) {
                         apkUrl = asset.optString("browser_download_url")
                         break
                     }
@@ -299,6 +308,16 @@ class UpdateManager(private val context: Context) {
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
+
+    /**
+     * True bila [assetName] adalah APK untuk flavor yang terpasang.
+     * Modern: `Sboard-vX.Y.Z.apk`; legacy: `Sboard-vX.Y.Z-legacy.apk`.
+     */
+    private fun isMatchingApkAsset(assetName: String): Boolean {
+        if (!assetName.endsWith(".apk", ignoreCase = true)) return false
+        val isLegacyAsset = assetName.contains("-legacy.apk", ignoreCase = true)
+        return if (BuildConfig.FLAVOR == "legacy") isLegacyAsset else !isLegacyAsset
+    }
 
     private fun isNewerVersion(remote: String, current: String): Boolean {
         try {

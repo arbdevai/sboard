@@ -486,7 +486,7 @@
             <p>Sboard didistribusikan sebagai APK langsung dari GitHub Releases — tidak lewat Play Store.</p>
           </div>
           <div class="steps">
-            <div class="step"><span class="n">LANGKAH 1</span><h3>Unduh APK</h3><p>Ambil APK rilis terbaru (±3,2 MB) dari tombol unduh di halaman ini. Berkas rilis kini bernama sesuai versi, formatnya <span class="mono">Sboard-vX.Y.Z.apk</span>.</p></div>
+            <div class="step"><span class="n">LANGKAH 1</span><h3>Unduh APK</h3><p>Ambil APK rilis terbaru (±3,2 MB) dari tombol unduh di halaman ini. Berkas rilis kini bernama sesuai versi: <span class="mono">Sboard-vX.Y.Z.apk</span> buat Android 10 ke atas, <span class="mono">Sboard-vX.Y.Z-legacy.apk</span> buat Android 5–9. Tombol unduh otomatis memilih yang cocok dengan HP kamu.</p></div>
             <div class="step"><span class="n">LANGKAH 2</span><h3>Pasang</h3><p>Buka berkasnya dan izinkan “sumber tidak dikenal” untuk Sboard bila Android memintanya.</p></div>
             <div class="step"><span class="n">LANGKAH 3</span><h3>Aktifkan</h3><p>Buka aplikasi Sboard, ketuk <b>Aktifkan</b>, lalu pilih Sboard di daftar keyboard.</p></div>
             <div class="step"><span class="n">LANGKAH 4</span><h3>Jadikan default</h3><p>Ketuk <b>Pilih Default</b>, dan selesai. Ukuran, tema, dan fitur lain diatur dari aplikasi Sboard.</p></div>
@@ -816,6 +816,16 @@
         }
 
         if (!window.fetch) return;
+        // v1.0.43 Bag.4: dua aset APK per rilis — pilih sesuai Android
+        // pengunjung. User-Agent browser Android memuat versinya
+        // ("Android 5.1.1", "Android 10"). Android di bawah 10 tidak bisa
+        // pakai varian modern (minSdk 29) → legacy. Bukan Android / versi
+        // tidak terbaca → modern (default).
+        function needsLegacyApk() {
+          var m = /Android\s+(\d+)(?:\.(\d+))?/i.exec(navigator.userAgent || '');
+          if (!m) return false;
+          return parseInt(m[1], 10) < 10;
+        }
         fetch('https://api.github.com/repos/arbdevai/sboard/releases/latest', {
           headers: { 'Accept': 'application/vnd.github+json' }
         })
@@ -825,12 +835,14 @@
           })
           .then(function (data) {
             var assets = (data && data.assets) || [];
+            var wantLegacy = needsLegacyApk();
             var apk = null;
             for (var i = 0; i < assets.length; i++) {
               var name = assets[i].name || '';
-              if (/\.apk$/i.test(name) && assets[i].browser_download_url) { apk = assets[i]; break; }
+              var isLegacy = /-legacy\.apk$/i.test(name);
+              if (/\.apk$/i.test(name) && assets[i].browser_download_url && isLegacy === wantLegacy) { apk = assets[i]; break; }
             }
-            if (!apk) throw new Error('Tidak ada aset APK pada rilis terbaru');
+            if (!apk) throw new Error('Tidak ada aset APK yang cocok pada rilis terbaru');
             applyRelease(data.tag_name, apk);
           })
           .catch(function () {

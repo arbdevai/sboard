@@ -112,14 +112,18 @@ jobs:
       - name: Run Android lint
         run: ./gradlew lintModernRelease lintLegacyRelease --build-cache
 
+      # v1.0.43 Bag.4: nama berkas lint sebenarnya memakai nama varian
+      # camelCase (lint-results-modernRelease.html), bukan dengan strip
+      # (modern-release). Path lama tidak pernah ketemu → artefak lint
+      # tidak pernah ter-upload (lihat log Bag.3: "No files were found").
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sboard-lint-${{ github.sha }}
           path: |
-            app/build/reports/lint-results-modern-release.html
-            app/build/reports/lint-results-legacy-release.html
+            app/build/reports/lint-results-modernRelease.html
+            app/build/reports/lint-results-legacyRelease.html
           if-no-files-found: warn
           retention-days: 14
 
@@ -161,13 +165,17 @@ jobs:
             echo "is_release=false" >> $GITHUB_OUTPUT
           fi
 
+      # v1.0.43 Bag.4: rename DUA APK (dulu satu, path lama
+      # app/build/outputs/apk/release/ sudah tidak ada sejak Bag.2).
       - name: Rename APK with version
         if: steps.check_release.outputs.is_release == 'true'
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
           TAG="${{ steps.check_release.outputs.tag }}"
-          mv "$APK" "app/build/outputs/apk/release/Sboard-${TAG}.apk"
-          ls -la app/build/outputs/apk/release/
+          MODERN_APK=$(ls app/build/outputs/apk/modern/release/*.apk | head -n 1)
+          LEGACY_APK=$(ls app/build/outputs/apk/legacy/release/*.apk | head -n 1)
+          mv "$MODERN_APK" "app/build/outputs/apk/modern/release/Sboard-${TAG}.apk"
+          mv "$LEGACY_APK" "app/build/outputs/apk/legacy/release/Sboard-${TAG}-legacy.apk"
+          ls -la app/build/outputs/apk/modern/release/ app/build/outputs/apk/legacy/release/
 
       - name: Generate Release Notes
         if: steps.check_release.outputs.is_release == 'true'
@@ -176,6 +184,7 @@ jobs:
           TAG_NAME: ${{ steps.check_release.outputs.tag }}
         run: python3 .github/scripts/generate_release_notes.py
 
+      # v1.0.43 Bag.4: publish DUA aset (modern + legacy).
       - name: Publish tagged release
         if: steps.check_release.outputs.is_release == 'true'
         uses: softprops/action-gh-release@v2
@@ -183,5 +192,5 @@ jobs:
           tag_name: ${{ steps.check_release.outputs.tag }}
           name: Sboard ${{ steps.check_release.outputs.tag }}
           body_path: release_notes.md
-          files: app/build/outputs/apk/release/*.apk
+          files: app/build/outputs/apk/*/release/*.apk
           generate_release_notes: false
