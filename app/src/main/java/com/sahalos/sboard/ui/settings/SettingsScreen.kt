@@ -1166,9 +1166,15 @@ fun SettingsScreen(
                     Button(
                         onClick = {
                             if (shortcutInput.isNotBlank() && expansionInput.isNotBlank()) {
-                                PassiveSuggestionEngine.addOrUpdateShortcut(shortcutInput, expansionInput)
+                                // v1.0.45: jangan tutup dialog seolah berhasil
+                                // kalau tulis DB gagal (bug Android 10).
+                                val saved = PassiveSuggestionEngine.addOrUpdateShortcut(shortcutInput, expansionInput)
                                 refreshShortcuts()
-                                showShortcutDialog = false
+                                if (saved) {
+                                    showShortcutDialog = false
+                                } else {
+                                    Toast.makeText(context, "Gagal menyimpan pintasan, coba lagi.", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     ) {

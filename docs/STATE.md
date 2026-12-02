@@ -1207,3 +1207,37 @@
       (html.parser, 0 error); semua id yang dipakai JS ada; kedua
       blok `<script>` lolos `node --check`; `js-download`,
       `needsLegacyApk`, `releases/latest`, `applyRelease` utuh.
+  - **Entri 44 — v1.0.45 Bag.1: pintasan teks tidak tersimpan di Android 10 — UPSERT SQLite (2026-12-02):**
+    - **Latar:** user melaporkan pintasan teks/template tidak bisa disimpan
+      di Android 10 (API 29), padahal di Android 14 normal.
+    - **Penyebab (terverifikasi parent):** `UserDictionaryDbHelper`
+      memakai sintaks UPSERT `INSERT ... ON CONFLICT(...) DO UPDATE`
+      di 3 tempat (learnWord, importWord, addOrUpdateShortcut). UPSERT
+      butuh SQLite >= 3.24, sedangkan Android API <= 29 membundel
+      SQLite 3.22 (API 29 = 3.22) → `near "ON": syntax error`, ditelan
+      try/catch (hanya Log.e). Kena SEMUA API <= 29: seluruh legacy +
+      modern di Android 10; kata yang dipelajari ikut gagal tersimpan.
+    - **Perbaikan:** ketiga UPSERT diganti `insertWithOnConflict(
+      CONFLICT_REPLACE)` (jalan di semua versi SQLite). Semantik gabung
+      dipertahankan dengan baca-dulu-lalu-tulis di Kotlin: learnWord
+      mengakumulasi frekuensi, importWord mengambil nilai terbesar,
+      addOrUpdateShortcut menimpa expansion/created_at (identik karena
+      shortcut adalah PRIMARY KEY). Metode tulis kini mengembalikan
+      Boolean; engine hanya mengisi cache in-memory kalau tulis DB
+      berhasil (dulu cache selalu diisi walau tulis gagal — pintasan
+      seolah jalan di sesi itu lalu hilang); dialog Simpan menampilkan
+      Toast "Gagal menyimpan pintasan, coba lagi." bila gagal.
+    - **Temuan kedua:** `PassiveSuggestionEngine.init` hanya dipanggil
+      dari SboardIME — kini juga dipanggil di `SboardApplication.
+      onCreate` (sebelum early-return Firebase), supaya Settings yang
+      dibuka sebelum keyboard pernah jalan tetap bisa simpan.
+    - **Tes regresi:** `UserDictionarySqlTest` (JUnit biasa, tanpa
+      Robolectric — Robolectric memakai SQLite modern sehingga tes
+      round-trip di sana akan lolos walau kodenya masih UPSERT; yang
+      ditangkap adalah sintaksnya): tidak ada UPSERT di seluruh
+      `src/main/java`, helper memakai insertWithOnConflict +
+      CONFLICT_REPLACE, ketiga metode tulis mengembalikan Boolean.
+      Batasan dicatat jujur di KDoc tes: perilaku tulis-baca di
+      perangkat diverifikasi lewat smoke test HP Android 10.
+    - **Verifikasi lokal (bukan klaim):** grep `ON CONFLICT ...
+      DO UPDATE/NOTHING` di `app/src/main/java` = 0.

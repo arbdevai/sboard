@@ -93,21 +93,44 @@ object PassiveSuggestionEngine {
         trie.insert(WordRecord(word = clean, frequency = frequency.coerceAtLeast(1), lastUsed = lastUsed))
         scope.launch {
             try {
-                dbHelper?.importWord(clean, frequency, lastUsed)
+                val ok = dbHelper?.importWord(clean, frequency, lastUsed) ?: false
+                if (!ok) Log.e(TAG, "Failed to persist imported word '$clean'")
             } catch (e: Exception) {
                 Log.e(TAG, "Error importing word '$clean': ${e.message}")
             }
         }
     }
 
-    fun addOrUpdateShortcut(shortcut: String, expansion: String) {
-        dbHelper?.addOrUpdateShortcut(shortcut, expansion)
-        shortcutsMap[shortcut.trim().lowercase()] = expansion.trim()
+    /**
+     * Simpan pintasan, kembalikan true kalau benar-benar tersimpan di SQLite.
+     * v1.0.45: cache in-memory HANYA diisi kalau tulis DB berhasil — dulu
+     * cache selalu diisi walau tulis gagal (bug Android 10: pintasan seolah
+     * jalan di sesi itu tapi hilang saat aplikasi dibuka lagi).
+     */
+    fun addOrUpdateShortcut(shortcut: String, expansion: String): Boolean {
+        val saved = try {
+            dbHelper?.addOrUpdateShortcut(shortcut, expansion) ?: false
+        } catch (e: Exception) {
+            Log.e(TAG, "Error saving shortcut: ${e.message}")
+            false
+        }
+        if (saved) {
+            shortcutsMap[shortcut.trim().lowercase()] = expansion.trim()
+        } else {
+            Log.e(TAG, "Shortcut '${shortcut.trim().lowercase()}' NOT persisted (engine belum init atau tulis DB gagal)")
+        }
+        return saved
     }
 
-    fun deleteShortcut(shortcut: String) {
-        dbHelper?.deleteShortcut(shortcut)
+    fun deleteShortcut(shortcut: String): Boolean {
+        val deleted = try {
+            dbHelper?.deleteShortcut(shortcut) ?: false
+        } catch (e: Exception) {
+            Log.e(TAG, "Error deleting shortcut: ${e.message}")
+            false
+        }
         shortcutsMap.remove(shortcut.trim().lowercase())
+        return deleted
     }
 
     // A word typed once is learned with frequency 1 only: it must be typed
@@ -125,7 +148,8 @@ object PassiveSuggestionEngine {
         // Persist to SQLite asynchronously in background
         scope.launch {
             try {
-                dbHelper?.learnWord(clean, boost)
+                val ok = dbHelper?.learnWord(clean, boost) ?: false
+                if (!ok) Log.e(TAG, "Failed to persist learned word '$clean'")
             } catch (e: Exception) {
                 Log.e(TAG, "Error persisting learned word '$clean': ${e.message}")
             }

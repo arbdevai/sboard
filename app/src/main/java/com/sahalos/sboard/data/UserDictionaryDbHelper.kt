@@ -1,5 +1,6 @@
 package com.sahalos.sboard.data
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -19,6 +20,23 @@ data class CustomShortcut(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+/**
+ * Helper SQLite kamus pengguna + pintasan teks (v1.0.45).
+ *
+ * LARANGAN SINTAKS UPSERT: jangan pernah memakai `INSERT ... ON CONFLICT
+ * (...) DO UPDATE SET ...` di file ini. UPSERT butuh SQLite >= 3.24,
+ * sedangkan Android API <= 29 membundel SQLite 3.22 (API 29 = 3.22) —
+ * statement itu melempar `near "ON": syntax error` dan dulu ditelan
+ * try/catch, sehingga pintasan teks/template tidak pernah tersimpan di
+ * Android 10 ke bawah (laporan user 2026-12-02, padahal di Android 14
+ * normal). Semua tulis pakai `insertWithOnConflict(CONFLICT_REPLACE)`
+ * yang jalan di semua versi SQLite; semantik gabung (akumulasi / nilai
+ * terbesar) dikerjakan dengan baca-dulu-lalu-tulis di Kotlin.
+ *
+ * Semua metode tulis mengembalikan Boolean (true = tersimpan) — jangan
+ * telan kegagalan diam-diam; pemanggil wajib mencatat / menampilkan
+ * kegagalan ke pengguna.
+ */
 class UserDictionaryDbHelper(private val context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -110,26 +128,58 @@ class UserDictionaryDbHelper(private val context: Context) :
         }
     }
 
-    fun learnWord(word: String, boost: Int = 1) {
+    fun learnWord(word: String, boost: Int = 1): Boolean {
         val clean = word.trim().lowercase()
-        if (clean.length < 2 || clean.any { !it.isLetter() }) return
+        if (clean.length < 2 || clean.any { !it.isLetter() }) return false
 
         val db = writableDatabase
         val now = System.currentTimeMillis()
-        try {
-            db.execSQL(
-                """
-                INSERT INTO $TABLE_WORDS ($COL_WORD, $COL_FREQUENCY, $COL_LAST_USED)
-                VALUES (?, ?, ?)
-                ON CONFLICT($COL_WORD) DO UPDATE SET
-                    $COL_FREQUENCY = $COL_FREQUENCY + ?,
-                    $COL_LAST_USED = ?;
-                """.trimIndent(),
-                arrayOf<Any?>(clean, boost, now, boost, now)
-            )
+        return try {
+            // v1.0.45: tanpa UPSERT (SQLite 3.22 di API <= 29 tidak bisa) —
+            // baca frekuensi lama, lalu REPLACE dengan frekuensi terakumulasi.
+            val existingFreq = queryWordFrequency(clean)
+            val values = ContentValues().apply {
+                put(COL_WORD, clean)
+                put(COL_FREQUENCY, (existingFreq ?: 0) + boost)
+                put(COL_LAST_USED, now)
+            }
+            db.insertWithOnConflict(TABLE_WORDS, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
         } catch (e: Exception) {
             Log.e(TAG, "Error learning word '$clean': ${e.message}")
+            false
         }
+    }
+
+    /** Frekuensi kata yang tersimpan, null kalau kata belum ada. */
+    private fun queryWordFrequency(word: String): Int? {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT $COL_FREQUENCY FROM $TABLE_WORDS WHERE $COL_WORD = ? LIMIT 1",
+            arrayOf(word)
+        )
+        cursor.use { c ->
+            if (c.moveToNext()) return c.getInt(0)
+        }
+        return null
+    }
+
+    /** Baris kata yang tersimpan (frekuensi + waktu terakhir), null kalau belum ada. */
+    private fun queryWord(word: String): WordRecord? {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT $COL_WORD, $COL_FREQUENCY, $COL_LAST_USED FROM $TABLE_WORDS WHERE $COL_WORD = ? LIMIT 1",
+            arrayOf(word)
+        )
+        cursor.use { c ->
+            if (c.moveToNext()) {
+                return WordRecord(
+                    word = c.getString(0),
+                    frequency = c.getInt(1),
+                    lastUsed = c.getLong(2)
+                )
+            }
+        }
+        return null
     }
 
     /**
@@ -138,24 +188,23 @@ class UserDictionaryDbHelper(private val context: Context) :
      * TERBESAR antara yang ada dan yang diimpor supaya impor tidak pernah
      * menurunkan data yang sudah ada.
      */
-    fun importWord(word: String, frequency: Int, lastUsed: Long) {
+    fun importWord(word: String, frequency: Int, lastUsed: Long): Boolean {
         val clean = word.trim().lowercase()
-        if (clean.length < 2 || clean.any { !it.isLetter() }) return
+        if (clean.length < 2 || clean.any { !it.isLetter() }) return false
 
         val db = writableDatabase
-        try {
-            db.execSQL(
-                """
-                INSERT INTO $TABLE_WORDS ($COL_WORD, $COL_FREQUENCY, $COL_LAST_USED)
-                VALUES (?, ?, ?)
-                ON CONFLICT($COL_WORD) DO UPDATE SET
-                    $COL_FREQUENCY = MAX($COL_FREQUENCY, excluded.$COL_FREQUENCY),
-                    $COL_LAST_USED = MAX($COL_LAST_USED, excluded.$COL_LAST_USED);
-                """.trimIndent(),
-                arrayOf<Any?>(clean, frequency.coerceAtLeast(1), lastUsed)
-            )
+        return try {
+            // v1.0.45: tanpa UPSERT — nilai terbesar menang, dihitung di Kotlin.
+            val existing = queryWord(clean)
+            val values = ContentValues().apply {
+                put(COL_WORD, clean)
+                put(COL_FREQUENCY, maxOf(existing?.frequency ?: 0, frequency.coerceAtLeast(1)))
+                put(COL_LAST_USED, maxOf(existing?.lastUsed ?: 0L, lastUsed))
+            }
+            db.insertWithOnConflict(TABLE_WORDS, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
         } catch (e: Exception) {
             Log.e(TAG, "Error importing word '$clean': ${e.message}")
+            false
         }
     }
 
@@ -210,35 +259,37 @@ class UserDictionaryDbHelper(private val context: Context) :
         return result
     }
 
-    fun addOrUpdateShortcut(shortcut: String, expansion: String) {
+    fun addOrUpdateShortcut(shortcut: String, expansion: String): Boolean {
         val cleanShortcut = shortcut.trim().lowercase()
         val cleanExpansion = expansion.trim()
-        if (cleanShortcut.isEmpty() || cleanExpansion.isEmpty()) return
+        if (cleanShortcut.isEmpty() || cleanExpansion.isEmpty()) return false
         val db = writableDatabase
         val now = System.currentTimeMillis()
-        try {
-            db.execSQL(
-                """
-                INSERT INTO $TABLE_SHORTCUTS ($COL_SHORTCUT, $COL_EXPANSION, $COL_CREATED_AT)
-                VALUES (?, ?, ?)
-                ON CONFLICT($COL_SHORTCUT) DO UPDATE SET
-                    $COL_EXPANSION = ?,
-                    $COL_CREATED_AT = ?;
-                """.trimIndent(),
-                arrayOf<Any?>(cleanShortcut, cleanExpansion, now, cleanExpansion, now)
-            )
+        return try {
+            // v1.0.45: tanpa UPSERT — REPLACE menimpa baris dengan shortcut
+            // yang sama (shortcut adalah PRIMARY KEY, kolom lain cuma
+            // expansion + created_at, jadi hasilnya identik dengan DO UPDATE).
+            val values = ContentValues().apply {
+                put(COL_SHORTCUT, cleanShortcut)
+                put(COL_EXPANSION, cleanExpansion)
+                put(COL_CREATED_AT, now)
+            }
+            db.insertWithOnConflict(TABLE_SHORTCUTS, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
         } catch (e: Exception) {
             Log.e(TAG, "Error adding shortcut '$cleanShortcut': ${e.message}")
+            false
         }
     }
 
-    fun deleteShortcut(shortcut: String) {
+    fun deleteShortcut(shortcut: String): Boolean {
         val cleanShortcut = shortcut.trim().lowercase()
         val db = writableDatabase
-        try {
+        return try {
             db.delete(TABLE_SHORTCUTS, "$COL_SHORTCUT = ?", arrayOf(cleanShortcut))
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Error deleting shortcut '$cleanShortcut': ${e.message}")
+            false
         }
     }
 

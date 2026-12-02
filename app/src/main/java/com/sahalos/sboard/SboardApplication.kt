@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.database.FirebaseDatabase
+import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.sync.SyncLog
 
 /**
@@ -20,6 +21,11 @@ class SboardApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // v1.0.45: init engine kamus/pintasan di Application — dulu hanya dari
+        // SboardIME, jadi Settings yang dibuka sebelum keyboard pernah jalan
+        // menyimpan ke dbHelper null (no-op diam-diam). Init di sini jalan
+        // per proses, sebelum pemakaian pertama di mana pun.
+        PassiveSuggestionEngine.init(this)
         // v1.0.40 bag. 3: aktifkan persistensi log sinkronisasi sebelum
         // pemakaian pertama — tanpa ini log hanya hidup di memori.
         SyncLog.init(filesDir)
