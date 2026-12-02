@@ -1356,3 +1356,19 @@
       aktif" → header "Room aktif: Ruang Utama" → tombol "Buat Kode Invite"
       aktif → kode 8 karakter muncul. Akun utama
       (sahal.mahfudh.id@gmail.com) tidak terdampak perbaikannya.
+  - **Entri 48 — v1.0.46 RILIS (2026-12-02):**
+    - **Isi:** hotfix deadlock pembuatan room (Bag.1 entri 47).
+      versionName 1.0.46 kedua flavor; versionCode modern 10046,
+      legacy 60046. Commit perbaikan `3a561b12` (CI 46872508084 SUCCESS),
+      commit rilis `fff2404f` (CI 46873963809 SUCCESS).
+    - **Rilis terbit (terverifikasi dari berkas rilis langsung):**
+      `Sboard-v1.0.46.apk` 5.417.641 byte (modern, minSdk 29,
+      targetSdk 36) + `Sboard-v1.0.46-legacy.apk` 2.938.188 byte
+      (legacy, minSdk 21, targetSdk 36); keduanya native-code
+      mencakup armeabi-v7a (ketiga .so ada di lib/armeabi-v7a/),
+      `apksigner verify` OK, sertifikat sama dengan yang terdaftar di
+      Firebase (SHA-1 30:7B:E9:A3:..., SHA-256 E2:18:27:2A:...).
+    - **Belum terverifikasi (tugas user):** sign-in sebagai
+      sahalpanglima@gmail.com → room dibuat/diaktivasi (log + header
+      "Room aktif: Ruang Utama") → tombol "Buat Kode Invite" aktif →
+      kode 8 karakter muncul.
