@@ -57,9 +57,13 @@ data class SyncMemberInfo(
     /** Kunci publik RSA anggota (dipakai saat rotate kunci ruangan). */
     val pubKey: String,
     /**
-     * v1.0.43 Bag.3: true bila anggota adalah perangkat legacy (API < 23)
-     * yang hanya bisa dekripsi OAEP-SHA1 — owner wajib mengenkripsi kunci
-     * ruangan untuknya dengan OAEP-SHA1. Default false = modern (SHA-256).
+     * v1.0.43 Bag.3 / v1.0.48: true bila anggota adalah perangkat legacy
+     * (API < 23). NAMA FIELD DIPERTAHANKAN demi kompatibilitas baris yang
+     * sudah ada di RTDB, tapi artinya BERUBAH sejak v1.0.48: true = "kunci
+     * ruangan untuk anggota ini dienkripsi PKCS#1 v1.5", BUKAN OAEP-SHA1.
+     * (OAEP-SHA1 ternyata tidak bisa dipakai kunci privat Keystore di
+     * API 21-22 — lihat KDoc RSA_TRANSFORMATION_PKCS1 di ClipboardCrypto.)
+     * Default false = modern (OAEP-SHA256).
      */
     val oaepSha1: Boolean = false
 )
@@ -226,6 +230,26 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
 
     /** Satu pembuatan/repair room pribadi sedang berjalan (v1.0.47). */
     private val roomSetupInFlight = AtomicBoolean(false)
+
+    /**
+     * v1.0.48: percobaan re-key per room dalam proses ini (loop guard).
+     * Kunci lama ber-OAEP-SHA1 tidak bisa dibuka dengan PKCS1 — bila
+     * dekripsi gagal, perangkat meminta kunci baru (requestJoin ulang);
+     * bila owner masih di v1.0.47, ia mengenkripsi OAEP-SHA1 lagi, jadi
+     * percobaan HARUS dibatasi. Reset bila dekripsi berhasil; counter
+     * hilang saat app restart (proses baru = percobaan baru).
+     */
+    private val rekeyAttempts = mutableMapOf<String, Int>()
+    private val maxRekeyAttempts = 3
+
+    /**
+     * v1.0.48: blob terakhir yang gagal didekripsi per room (loop guard).
+     * Listener RTDB menembak onDataChange lagi dengan blob yang sama saat
+     * di-attach ulang — tanpa guard ini, satu blob lama bisa menghabiskan
+     * seluruh jatah percobaan dalam sekejap. Direset oleh ketukan Gabung
+     * eksplisit (lihat [requestJoin]) dan saat dekripsi berhasil.
+     */
+    private val lastFailedKeyBlob = mutableMapOf<String, String>()
 
     /** Guard loop: teks yang baru saja ditulis dari clip remote. */
     private var lastInjectedText: String? = null
@@ -806,6 +830,50 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
         setStatus("Ruang sync dibuat. Sinkronisasi aktif.")
     }
 
+    /**
+     * v1.0.48: minta kunci baru HANYA bila blob yang gagal ini belum pernah
+     * dimintakan ulang. Listener RTDB menembak onDataChange lagi dengan
+     * blob yang sama saat di-attach ulang — tanpa guard ini, satu blob
+     * lama bisa menghabiskan seluruh jatah percobaan dalam sekejap.
+     * Ketukan Gabung eksplisit (kode invite) mereset guard ini di
+     * [requestJoin] supaya retry manual selalu bisa.
+     */
+    private fun requestKeyAgainForNewBlob(userUid: String, roomId: String, encB64: String) {
+        if (lastFailedKeyBlob[roomId] == encB64) {
+            SyncLog.log("Room", "Kunci ruangan masih format lama, sudah dimintakan ulang — menunggu owner.")
+            return
+        }
+        lastFailedKeyBlob[roomId] = encB64
+        requestRoomKeyAgain(userUid, roomId)
+    }
+
+    /**
+     * v1.0.48: minta kunci ruangan baru bila blob lama tidak bisa dibuka.
+     * Dipakai saat dekripsi keys/{uid} gagal — kasus utama: blob lama
+     * ber-OAEP-SHA1 (ditulis approveJoin v1.0.47 ke bawah) yang tidak bisa
+     * dibuka dengan PKCS1. Memicu ulang requestJoin (kode kosong):
+     * - request uid == owner → auto-approve oleh owner yang online
+     *   ([maybeAutoApproveOwnRequests]), kunci ditulis ulang dengan
+     *   padding yang benar untuk perangkat ini;
+     * - request uid lain → owner menyetujui manual di Pengaturan.
+     * Dibatasi [maxRekeyAttempts] per room per proses supaya tidak
+     * mengulang tanpa henti bila owner masih di v1.0.47 (yang menulis
+     * OAEP-SHA1 lagi). Counter di-reset saat dekripsi berhasil.
+     * Mengembalikan true bila permintaan dikirim, false bila batas tercapai.
+     */
+    private fun requestRoomKeyAgain(userUid: String, roomId: String): Boolean {
+        val attempts = (rekeyAttempts[roomId] ?: 0) + 1
+        rekeyAttempts[roomId] = attempts
+        if (attempts > maxRekeyAttempts) {
+            SyncLog.log("Room", "Permintaan kunci baru dibatasi ($attempts/$maxRekeyAttempts). Pastikan perangkat owner sudah update ke v1.0.48.")
+            setStatus("Kunci ruangan gagal dibuka. Pastikan perangkat owner sudah update ke v1.0.48, lalu ketuk Gabung lagi.")
+            return false
+        }
+        SyncLog.log("Room", "Kunci ruangan tidak bisa dibuka (format lama), meminta kunci baru (percobaan $attempts/$maxRekeyAttempts).")
+        requestJoin(roomId, userUid, "")
+        return true
+    }
+
     /** Ambil kunci ruangan milik perangkat ini dari node keys/{uid}. */
     private fun fetchOwnRoomKey(userUid: String, roomId: String) {
         database.getReference("rooms").child(roomId).child("keys").child(userUid).get()
@@ -826,12 +894,15 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 }
                 try {
                     val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey, keyStore.isLegacyCrypto())
+                    rekeyAttempts.remove(roomId)
+                    lastFailedKeyBlob.remove(roomId)
                     keyStore.storeRoomKey(roomId, key)
                     roomKey = key
                     SyncLog.log("Room", "Kunci ruangan dimuat dari server.")
                     scope.launch { activateStoredOrPersonal(userUid) }
                 } catch (e: Exception) {
                     setStatus("Gagal membuka kunci ruangan: ${e.message}")
+                    requestKeyAgainForNewBlob(userUid, roomId, encB64)
                 }
             }
             .addOnFailureListener { e ->
@@ -1087,6 +1158,8 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                 val privateKey = keyStore.getDevicePrivateKey() ?: return
                 try {
                     val key = ClipboardCrypto.decryptRoomKey(encB64, privateKey, keyStore.isLegacyCrypto())
+                    rekeyAttempts.remove(roomId)
+                    lastFailedKeyBlob.remove(roomId)
                     keyStore.storeRoomKey(roomId, key)
                     roomKey = key
                     pendingJoinRoomId = null
@@ -1114,6 +1187,7 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
                     setStatus("Berhasil bergabung. Sinkronisasi aktif.")
                 } catch (e: Exception) {
                     setStatus("Gagal membuka kunci ruangan: ${e.message}")
+                    requestKeyAgainForNewBlob(userUid, roomId, encB64)
                 }
             }
 
@@ -1447,6 +1521,14 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
     }
 
     private fun requestJoin(roomId: String, userUid: String, inviteCode: String) {
+        if (inviteCode.isNotEmpty()) {
+            // Gabung eksplisit oleh user (ketuk tombol Gabung dengan kode
+            // invite): beri jatah percobaan re-key yang baru — mis. setelah
+            // owner update ke v1.0.48, satu ketukan ini harus menyelesaikan
+            // alur walau percobaan otomatis sebelumnya sudah mencapai batas.
+            rekeyAttempts.remove(roomId)
+            lastFailedKeyBlob.remove(roomId)
+        }
         val pubKeyB64 = keyStore.getDevicePublicKeyB64()
         if (pubKeyB64 == null) {
             setStatus("Gagal membuat kunci perangkat.")
@@ -1458,9 +1540,12 @@ class ClipboardSyncManager private constructor(private val appContext: Context) 
             "requestedAt" to System.currentTimeMillis(),
             "code" to inviteCode,
             "email" to email,
-            // v1.0.43 Bag.3: owner perlu tahu pemohon legacy (OAEP-SHA1) atau
-            // modern (OAEP-SHA256) supaya kunci ruangan dienkripsi dengan
-            // OAEP yang bisa dibuka pemohon. Rules mengizinkan child tambahan.
+            // v1.0.43 Bag.3 / v1.0.48: owner perlu tahu pemohon legacy
+            // (PKCS#1 v1.5) atau modern (OAEP-SHA256) supaya kunci ruangan
+            // dienkripsi dengan padding yang bisa dibuka pemohon. Nama field
+            // "oaepSha1" DIPERTAHANKAN (kompatibilitas baris lama) — artinya
+            // kini "legacy → PKCS1", bukan OAEP-SHA1. Rules mengizinkan
+            // child tambahan.
             "oaepSha1" to keyStore.isLegacyCrypto()
         )
         database.getReference("rooms").child(roomId).child("joinRequests").child(userUid)

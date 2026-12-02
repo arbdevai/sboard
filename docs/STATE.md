@@ -1526,3 +1526,35 @@
     - **Belum di Bag.1 (menyusul Bag.2):** jalur re-key J1 Ace (blob
       keys/$uid lama ber-OAEP-SHA1) + redefinisi arti field `oaepSha1`
       di ClipboardSyncManager.
+  - **Entri 52 — Jalur re-key J1 Ace (2026-12-02, v1.0.48 Bag.2):**
+    - **Masalah:** blob `keys/$uid` J1 Ace di server ber-OAEP-SHA1 (ditulis
+      approveJoin v1.0.47) dan TIDAK BISA dibuka dengan PKCS1 — tanpa
+      jalur re-key, J1 Ace tetap gagal walau kodenya sudah benar.
+    - **Perbaikan:** kedua tempat dekripsi kunci gagal
+      (`fetchOwnRoomKey` + `attachKeyListener`) kini memanggil
+      `requestKeyAgainForNewBlob` → `requestRoomKeyAgain` → `requestJoin`
+      ulang (kode kosong). Request uid == owner di-auto-approve oleh
+      owner yang online ([maybeAutoApproveOwnRequests]) — owner v1.0.48
+      mengenkripsi ulang dengan PKCS1; request uid lain disetujui manual
+      di Pengaturan. Tidak ada ritual join manual yang perlu diulang bila
+      kedua HP sudah v1.0.48.
+    - **Loop guard (dua lapis):** (1) `rekeyAttempts` maks 3 per room per
+      proses — bila owner masih v1.0.47, ia menulis OAEP-SHA1 lagi, jadi
+      percobaan harus dibatasi; saat batas tercapai, status meminta user
+      memastikan perangkat owner sudah update ke v1.0.48. (2)
+      `lastFailedKeyBlob` — listener RTDB menembak onDataChange lagi
+      dengan blob yang sama saat di-attach ulang; tanpa guard ini satu
+      blob lama menghabiskan jatah dalam sekejap. Counter + blob guard
+      di-reset saat dekripsi berhasil, saat app restart (in-memory), dan
+      saat user mengetuk Gabung eksplisit (kode invite non-kosong di
+      `requestJoin`) — jadi setelah owner update, satu ketukan Gabung
+      menyelesaikan alur.
+    - **Field `oaepSha1`:** NAMA DIPERTAHANKAN (baris RTDB lama, mis.
+      member J1 Ace, sudah memilikinya) tapi artinya didefinisikan ulang
+      sejak v1.0.48: true = "kunci ruangan untuk anggota ini dienkripsi
+      PKCS#1 v1.5", BUKAN OAEP-SHA1. Didokumentasikan di KDoc
+      `SyncMemberInfo`, komentar `requestJoin`, dan entri ini. Semua
+      pemakaian (`approveJoinRequestInternal`, `revokeMember`,
+      `createPersonalRoom`/`repairPersonalRoom`) meneruskan flag ini
+      sebagai `isLegacyMember` ke `encryptRoomKeyForMember` — tanpa
+      perubahan kode di tempat-tempat itu, artinya otomatis ikut berubah.
