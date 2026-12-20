@@ -57,6 +57,7 @@ import com.sahalos.sboard.MainActivity
 import com.sahalos.sboard.R
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
+import com.sahalos.sboard.core.TextEditUtils
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.sync.ClipboardSyncManager
@@ -1283,12 +1284,26 @@ class SboardIME : InputMethodService(),
             return
         }
 
-        val deleted = ic.deleteSurroundingText(1, 0)
+        // Backspace menghapus SATU GRAFEM UTUH di depan kursor, bukan
+        // 1 unit UTF-16: emoji di luar BMP adalah surrogate pair
+        // (2 unit), menghapus 1 unit menyisakan lone surrogate yang
+        // tampil sebagai kotak tofu (bug v1.0.48 ke bawah). Di field
+        // terminal pertahankan 1 unit — penghapusan di sana dimediasi
+        // shell, dan deleteSurroundingText bisa diterjemahkan aplikasi
+        // terminal menjadi event DEL per unit.
+        val deleteLength = if (isTerminalField) {
+            1
+        } else {
+            val textBefore = ic.getTextBeforeCursor(64, 0)?.toString() ?: ""
+            TextEditUtils.lastGraphemeLength(textBefore).coerceAtLeast(1)
+        }
+        val deleted = ic.deleteSurroundingText(deleteLength, 0)
         if (deleted && !hasActiveSelection && selectionStartPos > 0) {
             // The selection update this delete triggers echoes back through
             // onUpdateSelection; record where the cursor will land so that
-            // echo does not wipe the composing word.
-            noteSelfEdit(selectionStartPos - 1)
+            // echo does not wipe the composing word. Panjang yang dipakai
+            // adalah panjang grafem yang benar-benar dihapus, bukan 1.
+            noteSelfEdit((selectionStartPos - deleteLength).coerceAtLeast(0))
         }
         if (!deleted) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
