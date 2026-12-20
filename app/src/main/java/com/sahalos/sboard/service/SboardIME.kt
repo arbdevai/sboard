@@ -1308,28 +1308,55 @@ class SboardIME : InputMethodService(),
         if (!deleted) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         }
-        if (currentComposingWord.isNotEmpty()) {
-            currentComposingWord = currentComposingWord.dropLast(1)
-            val textBefore = ic.getTextBeforeCursor(64, 0)?.toString() ?: ""
-            val lastToken = textBefore.substringAfterLast(' ', textBefore).substringAfterLast('\n', textBefore)
-            if (lastToken.contains('@')) {
-                val prefixAfterAt = lastToken.substringAfterLast('@').lowercase()
-                val matches = commonEmailDomains.filter { it.startsWith(prefixAfterAt) }
-                currentSuggestions = if (matches.isNotEmpty()) matches.take(3) else emptyList()
-            } else {
-                currentSuggestions = PassiveSuggestionEngine.getSuggestions(currentComposingWord)
-            }
-        } else if (isEmailField || isUriField) {
-            updateEmailOrUriSuggestions()
-        } else if (!isTerminalField && !isPasswordField) {
-            val textBefore = ic.getTextBeforeCursor(64, 0)?.toString() ?: ""
-            val lastToken = textBefore.substringAfterLast(' ', textBefore).substringAfterLast('\n', textBefore)
-            if (lastToken.endsWith('@')) {
-                currentSuggestions = listOf("gmail.com", "yahoo.com", "outlook.com")
-            } else {
-                currentSuggestions = emptyList()
-            }
+        refreshSuggestionsAfterDelete(ic)
+    }
+
+    /**
+     * Hitung ulang saran setelah backspace (v1.0.49 Bag.2).
+     *
+     * Composing word DITURUNKAN ULANG dari teks asli sebelum kursor,
+     * bukan dari pelacakan selama mengetik: pelacakan itu dikosongkan
+     * saat spasi / pilih saran / pindah kursor, dan sebelumnya backspace
+     * masuk lagi ke kata tidak pernah memunculkan saran (cabang
+     * composing-kosong langsung mengosongkan saran tanpa melihat teks
+     * yang sebenarnya ada di depan kursor). Kata hasil rekonstruksi
+     * adalah suffix persis teks sebelum kursor, jadi tap saran yang
+     * menghapus `currentComposingWord.length` unit tetap memakan huruf
+     * yang benar.
+     */
+    private fun refreshSuggestionsAfterDelete(ic: android.view.inputmethod.InputConnection) {
+        if (isTerminalField || isPasswordField) {
+            currentComposingWord = ""
+            currentSuggestions = emptyList()
+            return
         }
+        if (isEmailField || isUriField) {
+            currentComposingWord = ""
+            updateEmailOrUriSuggestions()
+            return
+        }
+        if (!enablePassiveSuggestions) {
+            currentComposingWord = ""
+            currentSuggestions = emptyList()
+            return
+        }
+        val textBefore = ic.getTextBeforeCursor(64, 0)?.toString() ?: ""
+        val lastToken = textBefore.substringAfterLast(' ', textBefore)
+            .substringAfterLast('\n', textBefore)
+        if (lastToken.contains('@')) {
+            // Yang dilengkapi adalah bagian sesudah '@' terakhir; jadikan
+            // itu composing word supaya tap saran domain menghapus tepat
+            // bagian itu (sama seperti jalur mengetik).
+            val prefixAfterAt = lastToken.substringAfterLast('@')
+            currentComposingWord = prefixAfterAt
+            val matches = commonEmailDomains.filter {
+                it.startsWith(prefixAfterAt.lowercase())
+            }
+            currentSuggestions = if (matches.isNotEmpty()) matches.take(3) else emptyList()
+            return
+        }
+        currentComposingWord = TextEditUtils.wordBeforeCursor(textBefore)
+        currentSuggestions = PassiveSuggestionEngine.getSuggestions(currentComposingWord)
     }
 
     private fun moveCursor(offset: Int) {

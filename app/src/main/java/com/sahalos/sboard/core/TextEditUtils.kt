@@ -102,6 +102,27 @@ object TextEditUtils {
     private fun isRegionalIndicator(cp: Int): Boolean = cp in 0x1F1E6..0x1F1FF
 
     /**
+     * Kata yang menempel di kursor: rentetan huruf (dan apostrof) di
+     * akhir [text], dengan [text] adalah teks sebelum kursor.
+     * Mengembalikan "" bila teks berakhir spasi, tanda baca, digit,
+     * atau kosong.
+     *
+     * Batas kata disamakan dengan handler spasi di SboardIME (huruf
+     * atau apostrof), dan hasilnya selalu suffix persis dari [text] —
+     * penting supaya jalur tap saran yang menghapus
+     * `currentComposingWord.length` unit sebelum kursor tidak memakan
+     * huruf yang salah.
+     */
+    fun wordBeforeCursor(text: CharSequence): String {
+        var start = text.length
+        while (start > 0) {
+            val c = text[start - 1]
+            if (c.isLetter() || c == '\'') start-- else break
+        }
+        return text.subSequence(start, text.length).toString()
+    }
+
+    /**
      * Code point kelas Extend (UAX #29 GB9/GB9a): menempel ke grafem
      * sebelumnya. Rentang eksplisit dipakai untuk karakter yang kategori
      * Unicode-nya mungkin belum dikenal Android lama (API 21-22), supaya

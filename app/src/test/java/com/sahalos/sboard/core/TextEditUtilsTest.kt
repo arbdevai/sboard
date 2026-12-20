@@ -114,4 +114,47 @@ class TextEditUtilsTest {
         assertEquals(2, TextEditUtils.lastGraphemeLength("가"))
         assertEquals(3, TextEditUtils.lastGraphemeLength("각"))
     }
+
+    // ---- wordBeforeCursor (v1.0.49 Bag.2) ----
+    // Rekonstruksi kata di depan kursor setelah backspace, supaya saran
+    // teks muncul lagi saat menghapus masuk ke kata yang pelacakan
+    // composing-nya sudah dikosongkan (spasi / pilih saran / pindah
+    // kursor). Hasil harus suffix persis teks sebelum kursor.
+
+    @Test
+    fun wordBeforeCursor_wordAtCursor() {
+        assertEquals("halo", TextEditUtils.wordBeforeCursor("halo"))
+        assertEquals("dunia", TextEditUtils.wordBeforeCursor("halo dunia"))
+        assertEquals("dunia", TextEditUtils.wordBeforeCursor("halo, dunia"))
+    }
+
+    @Test
+    fun wordBeforeCursor_emptyAfterSpaceOrPunctuation() {
+        assertEquals("", TextEditUtils.wordBeforeCursor(""))
+        assertEquals("", TextEditUtils.wordBeforeCursor("halo "))
+        assertEquals("", TextEditUtils.wordBeforeCursor("halo."))
+        assertEquals("", TextEditUtils.wordBeforeCursor("halo,"))
+    }
+
+    @Test
+    fun wordBeforeCursor_apostropheInsideWord() {
+        assertEquals("don't", TextEditUtils.wordBeforeCursor("don't"))
+        assertEquals("don't", TextEditUtils.wordBeforeCursor("i don't"))
+        // Batas kata sama dengan handler spasi: apostrof ikut kata.
+        assertEquals("don'", TextEditUtils.wordBeforeCursor("don'"))
+    }
+
+    @Test
+    fun wordBeforeCursor_newlineBoundary() {
+        assertEquals("halo", TextEditUtils.wordBeforeCursor("\nhalo"))
+        assertEquals("dunia", TextEditUtils.wordBeforeCursor("halo\ndunia"))
+        assertEquals("", TextEditUtils.wordBeforeCursor("halo\n"))
+    }
+
+    @Test
+    fun wordBeforeCursor_digitsBreakWord() {
+        // Sama seperti jalur mengetik: digit mengakhiri composing word.
+        assertEquals("", TextEditUtils.wordBeforeCursor("abc123"))
+        assertEquals("abc", TextEditUtils.wordBeforeCursor("123abc"))
+    }
 }
