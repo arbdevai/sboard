@@ -1583,3 +1583,62 @@
       J1 Ace meminta kunci baru, J1 Ace berhenti setelah 3 percobaan
       dengan status yang meminta owner update dulu; satu ketukan Gabung
       setelah owner update menyelesaikan alur.
+  - **Entri 54 — v1.0.49 RILIS (2026-12-20): dua bug backspace.**
+    - **Bug 1 — hapus emoji jadi kotak tofu** (laporan user 2026-12-20,
+      screenshot input berisi ◆◆◆🤣): `performBackspace` memakai
+      `deleteSurroundingText(1, 0)` — menghapus 1 unit UTF-16, padahal
+      emoji di luar BMP adalah surrogate pair (2 unit); sekali hapus
+      menyisakan lone surrogate yang dirender sebagai kotak ◆. Skin
+      tone, ZWJ (keluarga), bendera (regional indicator), keycap, dan
+      variation selector semua kena. Perbaikan: backspace menghapus
+      SATU GRAFEM UTUH di depan kursor (`TextEditUtils.lastGraphemeLength`,
+      helper murni di `core/` — implementasi manual UAX #29, BUKAN
+      BreakIterator, supaya identik di unit test JVM dan API 21-22 yang
+      ICU-nya tua; surrogate pair tidak boleh terbelah di API mana pun),
+      dan `noteSelfEdit` memakai panjang yang benar-benar dihapus
+      (sebelumnya asumsi `selectionStartPos - 1` — echo onUpdateSelection
+      yang tidak cocok akan menghapus composing word). Field terminal
+      sengaja tetap 1 unit: penghapusan di sana dimediasi shell dan
+      `deleteSurroundingText` bisa diterjemahkan aplikasi terminal
+      menjadi event DEL per unit. Lone surrogate sisa bug lama
+      diperlakukan sebagai grafem 1 unit, jadi kotak tofu yang sudah
+      ada bisa dibersihkan dengan backspace.
+    - **Bug 2 — saran teks tidak muncul lagi saat menghapus huruf**
+      (laporan user 2026-12-20): saran dihitung dari
+      `currentComposingWord` yang dilacak selama mengetik; pelacakan
+      dikosongkan saat spasi / pilih saran / pindah kursor, dan cabang
+      composing-kosong di `performBackspace` langsung mengosongkan
+      saran tanpa melihat kata yang sebenarnya ada di depan kursor.
+      Akibatnya habis spasi lalu backspace masuk lagi ke kata (atau
+      habis pilih saran lalu backspace) bar saran tetap kosong.
+      Perbaikan: `refreshSuggestionsAfterDelete` menurunkan ulang
+      composing word dari teks asli sebelum kursor
+      (`TextEditUtils.wordBeforeCursor`, batas kata huruf+apostrof sama
+      dengan handler spasi, hasil selalu suffix persis teks sebelum
+      kursor supaya tap saran yang menghapus
+      `currentComposingWord.length` unit tetap benar). Aturan lama
+      dipertahankan: terminal/password tanpa saran, email/uri jalur
+      domain sendiri, token mengandung '@' melengkapi bagian sesudah
+      '@' (composing word = prefix sesudah '@', sama seperti jalur
+      mengetik).
+    - **Per bagian (commit + push + CI masing-masing):** Bag.1 grafem
+      (`e2073e6`, CI 50639763703 SUCCESS) — helper + tes grafem
+      (ASCII, surrogate pair, skin tone, ZWJ, bendera, keycap,
+      combining accent, variation selector, bendera subdivisi, CRLF,
+      lone surrogate, Hangul Jamo) + delete grafem + noteSelfEdit;
+      Bag.2 rekonstruksi kata (`27e3212`, CI 50640897803 SUCCESS) —
+      helper + tes rekonstruksi + refresh saran; Bag.3 rilis
+      (`6d12114` "Release v1.0.49", CI 50641700066 SUCCESS).
+    - **Rilis:** https://github.com/arbdevai/sboard/releases/tag/v1.0.49 —
+      modern 10049 (5.417.641 byte) + legacy 60049 (2.940.324 byte).
+      Terverifikasi dari APK yang diunduh: minSdk 29 modern / 21 legacy,
+      native-code mencakup armeabi-v7a di kedua APK (ketiga .so ada di
+      lib/armeabi-v7a/), sertifikat cocok dengan yang terdaftar di
+      Firebase (SHA-1 30:7B:E9:A3:...:1A:6E, SHA-256 E2:18:27:2A:...:4D).
+    - **Yang TIDAK berubah:** sync/kripto Firebase, Rules, flavor
+      modern/legacy, Ctrl+Backspace (hapus kata), jalur penggantian
+      saran selain rekonstruksi composing word di atas.
+    - **Verifikasi user (pending):** update ke v1.0.49 → (1) ketik emoji
+      lalu hapus sekali → emoji hilang utuh, tidak ada kotak ◆;
+      (2) ketik kata + spasi, hapus balik masuk ke kata → saran teks
+      muncul lagi; (3) pilih saran, hapus hurufnya → saran muncul lagi.
