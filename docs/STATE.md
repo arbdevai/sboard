@@ -1677,11 +1677,20 @@
       (`cec930f`, 5 file, +4/−63), Bag.3 rilis ini. Grep bukti nol
       untuk semua identifier sync/Firebase di `app/src` dan build
       files + workflow; syntax checker 0 hard errors tiap bagian.
-    - **Status push/CI saat entri ini ditulis:** PAT arbdevai
-      kedaluwarsa (HTTP 401, terverifikasi 2026-12-30) — ketiga
-      commit masih lokal, push + CI menunggu PAT diperbarui user.
-      Ukuran APK baru vs lama (modern 5.417.641 byte, legacy
-      2.940.324 byte) belum terukur sampai CI jalan.
+    - **Status push/CI (selesai 2026-12-30):** PAT arbdevai
+      diperbarui user; ketiga bagian ter-push per bagian dengan CI
+      hijau tiap bagian — Bag.1 commit remote `13450e8` CI run
+      52600927477, Bag.2 `df5752d` run 52602339683, Bag.3 rilis
+      `c13ce53` run 52603303841 (semua success). Release v1.0.50
+      terbit dengan kedua APK. Ukuran baru vs lama: modern
+      3.803.063 byte (dari 5.417.641, −1.614.578 / ±−30%), legacy
+      1.934.942 byte (dari 2.940.324, −1.005.382 / ±−34%) —
+      penyusutan dari hilangnya Firebase. Artefak terverifikasi
+      dari APK unduhan release: versionCode modern 10050 /
+      legacy 60050, versionName 1.0.50, minSdk modern 29 /
+      legacy 21, native-code arm64-v8a + armeabi-v7a + x86_64 di
+      keduanya (ketiga .so ada di lib/armeabi-v7a/), permission
+      tersisa INTERNET, REQUEST_INSTALL_PACKAGES, VIBRATE.
     - **Verifikasi user (pending):** update ke v1.0.50 → (1) menu
       Sinkronisasi hilang dari Pengaturan, halaman Log hanya log
       crash; (2) riwayat clipboard lokal tetap jalan, klip sensitif
