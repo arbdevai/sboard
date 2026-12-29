@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -18,8 +17,7 @@ android {
     defaultConfig {
         applicationId = "com.sahalos.sboard"
         // v1.0.42: minSdk 30 → 29 (Android 10, buat HP teman user).
-        // Lantai dependensi = API 24 (Compose 1.13, Material3 1.5,
-        // firebase-auth 25, firebase-database 23 semua minSdk 24), jadi
+        // Lantai dependensi = API 24 (Compose 1.13, Material3 1.5), jadi
         // tidak butuh downgrade library. Satu-satunya API 26+ di kode,
         // VibrationEffect.createOneShot (SboardIME.kt:1572), aman di 29;
         // lint NewApi di CI adalah penentu akhir.
@@ -40,8 +38,8 @@ android {
     // v1.0.43 Bag.2: product flavors — modern (saat ini, minSdk 29) +
     // legacy (Android 5, minSdk 21). applicationId + sertifikat rilis
     // SAMA di kedua flavor. versionCode legacy = modern + 50000.
-    // BuildConfig.FLAVOR ("modern"/"legacy") dipakai kode untuk perilaku
-    // yang beda per flavor (mis. App Check di legacy dilewati, Bag.3).
+    // BuildConfig.FLAVOR ("modern"/"legacy") dipakai updater untuk
+    // memilih aset APK yang cocok dengan flavor terpasang.
     flavorDimensions.add("api")
     productFlavors {
         create("modern") {
@@ -133,19 +131,6 @@ dependencies {
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.emoji2)
-
-    // v1.0.38: sinkronisasi clipboard multi-perangkat (Firebase Spark).
-    // google-services.json di-inject CI dari secret GOOGLE_SERVICES_JSON,
-    // tidak pernah di-commit (lihat .gitignore).
-    // BOM Firebase per flavor: modern 35.2.0 (auth 25.0.0), legacy 32.8.0
-    // (auth 22.3.1). Library Firebase tanpa versi di-resolve dari BOM
-    // masing-masing varian.
-    "modernImplementation"(platform(libs.firebase.bom))
-    "legacyImplementation"(platform(libs.firebase.bom.legacy))
-    implementation(libs.firebase.database)
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.appcheck.playintegrity)
-    implementation(libs.play.services.auth)
 
     // ui-tooling TANPA versi (ikut BOM) — sebagai debugImplementation
     // biasa, bukan per flavor: konfigurasi modernDebugImplementation /

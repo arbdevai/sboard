@@ -9,18 +9,12 @@ datastore = "1.1.7"
 serialization = "1.9.0"
 emoji2 = "1.5.0"
 junit = "4.13.2"
-firebase-bom = "35.2.0"
-google-services = "4.6.0"
-play-services-auth = "21.3.0"
 # v1.0.43 Bag.2 (flavor legacy, minSdk 21): versi lama yang lolos API 21,
 # terverifikasi dari AndroidManifest.xml AAR-nya (STATE.md entri 34).
-# Compose BOM 2025.05.00 -> UI-android 1.8.1, Material3 1.3.2;
-# Firebase BoM 32.8.0 -> auth 22.3.1, database 20.3.1, appcheck 17.1.2.
-# BoM 33.x TIDAK bisa (firebase-auth 23.x sudah minSdk 23).
+# Compose BOM 2025.05.00 -> UI-android 1.8.1, Material3 1.3.2.
 compose-bom-legacy = "2025.05.00"
 activity-compose-legacy = "1.9.3"
 lifecycle-legacy = "2.8.7"
-firebase-bom-legacy = "32.8.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
@@ -39,15 +33,8 @@ androidx-datastore = { module = "androidx.datastore:datastore-preferences", vers
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 androidx-emoji2 = { module = "androidx.emoji2:emoji2", version.ref = "emoji2" }
 junit = { module = "junit:junit", version.ref = "junit" }
-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-bom-legacy = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom-legacy" }
-firebase-database = { module = "com.google.firebase:firebase-database" }
-firebase-auth = { module = "com.google.firebase:firebase-auth" }
-firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
-play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
