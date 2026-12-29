@@ -1696,3 +1696,38 @@
       crash; (2) riwayat clipboard lokal tetap jalan, klip sensitif
       tetap tidak direkam; (3) saran kata tidak berubah;
       (4) update in-app dari v1.0.49 berhasil.
+
+  - **Entri 56 — v1.0.51: tema "Cuaca 3D" (2026-12-30).**
+    - **Basis:** gambar referensi user (keyboard biru langit, tombol
+      puffy putih/biru muda, ikon cuaca 3D clay di atas huruf kecil,
+      spasi awan) + mockup yang disetujui. Aset dibuat sendiri,
+      bukan memakai gambar referensi.
+    - **Aset:** 12 ikon unik (sun, sun-cloud, cloud, rain, storm,
+      tornado, umbrella, rainbow, moon, snow, wind, cloud-stars)
+      di-generate sebagai satu lembar grid gaya clay konsisten,
+      chroma-key jadi transparan, 192px WebP di
+      `res/drawable-nodpi/theme_weather_*.webp`, total ±106 KB
+      (tiap ikon <11 KB). Pemetaan 26 tombol mengikuti referensi.
+    - **Model tema naik kelas jadi data serializable penuh**
+      (fondasi import/export tema berikutnya, belum dibangun):
+      `keyIconMap` (label tombol -> nama aset), gradasi tombol/
+      fungsi/latar/spasi sebagai data warna, `spaceClouds`.
+      Render membaca data tema, bukan cek id tema; nama aset tak
+      dikenal jatuh ke teks biasa. Tema lama (OLED Black, Material
+      Light) tidak berubah: field baru default kosong/0.
+    - **Render:** ikon 25dp di atas huruf kecil tebal, tombol fungsi
+      gradasi biru glyph putih, spasi gradasi langit + awan Canvas
+      statis, latar keyboard gradasi biru langit, pratinjau tema di
+      Pengaturan menampilkan ikon matahari. Ikon via
+      `painterResource` (decode sekali, di-cache Compose), tidak
+      ada decode per ketikan. Label sekunder disembunyikan di tombol
+      berikon (long-press tetap jalan, popup tetap menampilkan).
+    - **Per bagian:** Bag.1 aset (commit remote `8d63eef`, CI run
+      52639218029 success), Bag.2 code tema bergambar (remote
+      `6642ea6`, CI run 52640046078 success), Bag.3 rilis ini
+      (versionCode modern 10051, legacy 60051).
+    - **Verifikasi user (pending):** pilih tema Cuaca 3D di
+      Pengaturan -> (1) tampil seperti mockup, ikon menyatu di
+      tombol; (2) mengetik tidak tambah delay; (3) saran kata
+      utuh; (4) tema lama tidak berubah; (5) update in-app dari
+      v1.0.50 berhasil.

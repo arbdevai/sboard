@@ -39,7 +39,8 @@ memilih APK yang cocok dengan Android pengunjung).
   diekspor ke satu berkas JSON. Impor bersifat gabung (merge), bukan nimpa.
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
-- **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai.
+- **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai
+  dan Cuaca 3D bergambar ikon cuaca clay di tiap tombol.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
