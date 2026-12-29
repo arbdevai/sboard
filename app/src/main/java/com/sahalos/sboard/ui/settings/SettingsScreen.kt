@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
@@ -90,6 +91,8 @@ import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
+import com.sahalos.sboard.ui.keyboard.gradientBrush
+import com.sahalos.sboard.ui.keyboard.themeAssetRes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1286,20 +1289,33 @@ private fun ThemePreviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Key surface sample
+                // Key surface sample (ikon tema bergambar bila ada)
+                val previewIconRes = theme.keyIconMap["q"]?.let { themeAssetRes(it) }
+                val previewBrush = gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
                 Box(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(theme.keyBackgroundColor)),
+                        .then(
+                            if (previewBrush != null) Modifier.background(previewBrush)
+                            else Modifier.background(Color(theme.keyBackgroundColor))
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "A",
-                        fontSize = 11.sp,
-                        color = Color(theme.keyTextColor),
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (previewIconRes != null) {
+                        Image(
+                            painter = painterResource(id = previewIconRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "A",
+                            fontSize = 11.sp,
+                            color = Color(theme.keyTextColor),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 // Accent dot

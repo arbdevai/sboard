@@ -132,10 +132,14 @@ fun SboardKeyboardView(
         }
     }
 
+    val backgroundBrush = gradientBrush(theme.backgroundGradientTopColor, theme.backgroundGradientBottomColor)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(theme.backgroundColor))
+            .then(
+                if (backgroundBrush != null) Modifier.background(backgroundBrush)
+                else Modifier.background(Color(theme.backgroundColor))
+            )
     ) {
         // Suggestions & Quick Action Strip (CTRL, SHIFT, FN on Left; Endpoint Boundary Switcher / Suggestions Center; Tools on Right)
         val shouldShowSuggestionsBar = showSuggestionsBar && !isNumpadActive && !isPhonepadActive

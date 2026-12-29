@@ -4,11 +4,15 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +96,31 @@ fun KeyView(
         KeyType.CTRL -> if (modifierState.isCtrlActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.FN -> if (modifierState.isFnActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         else -> Color(theme.keyTextColor)
+    }
+
+    // --- Tema bergambar: semua keputusan dari data tema, bukan id tema ---
+    val keyIconRes = if (key.type == KeyType.CHARACTER) {
+        theme.keyIconMap[key.primaryLabel.lowercase()]?.let { themeAssetRes(it) }
+    } else {
+        null
+    }
+    val isFunctionKey = key.type != KeyType.CHARACTER && key.type != KeyType.SPACE
+    val modifierActive = (key.type == KeyType.SHIFT && (modifierState.isShifted || modifierState.isCapsLock)) ||
+        (key.type == KeyType.CTRL && modifierState.isCtrlActive) ||
+        (key.type == KeyType.FN && modifierState.isFnActive)
+    val keyBrush: Brush? = when {
+        key.type == KeyType.SPACE ->
+            gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
+        key.type == KeyType.CHARACTER ->
+            gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
+        isFunctionKey && !modifierActive ->
+            gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
+        else -> null
+    }
+    val effectiveTextColor = if (keyBrush != null && (isFunctionKey || key.type == KeyType.SPACE)) {
+        Color.White
+    } else {
+        textColor
     }
 
     val hasClickHandler = onClick != null || onClickWithCoord != null
@@ -203,11 +235,37 @@ fun KeyView(
                 .fillMaxSize()
                 .shadow(theme.keyElevationDp.dp, shape = shape)
                 .clip(shape)
-                .background(keyBgColor),
+                .then(
+                    if (keyBrush != null) Modifier.background(keyBrush)
+                    else Modifier.background(keyBgColor)
+                ),
             contentAlignment = Alignment.Center
         ) {
+            // Umpan balik tekan untuk tombol bergradasi (tema warna lama memakai alpha di atas)
+            if (keyBrush != null && isGesturePressed && key.type == KeyType.CHARACTER) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.07f))
+                )
+            }
+
+            // Awan spasi tema bergambar (gambar statis, digambar sekali per komposisi)
+            if (key.type == KeyType.SPACE && theme.spaceClouds) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cloud = Color.White.copy(alpha = 0.92f)
+                    drawOval(cloud, Offset(size.width * 0.02f, size.height * 0.72f), Size(size.width * 0.30f, size.height * 0.55f))
+                    drawOval(cloud, Offset(size.width * 0.38f, size.height * 0.82f), Size(size.width * 0.26f, size.height * 0.45f))
+                    drawOval(cloud, Offset(size.width * 0.70f, size.height * 0.70f), Size(size.width * 0.30f, size.height * 0.58f))
+                    val star = Color.White.copy(alpha = 0.9f)
+                    drawCircle(star, 2.2f, Offset(size.width * 0.30f, size.height * 0.28f))
+                    drawCircle(star, 1.8f, Offset(size.width * 0.52f, size.height * 0.18f))
+                    drawCircle(star, 2.2f, Offset(size.width * 0.66f, size.height * 0.34f))
+                }
+            }
+
             // Secondary label on top-right (e.g. symbols / numbers)
-            if (!key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
+            if (keyIconRes == null && !key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
                 Text(
                     text = key.secondaryLabel,
                     color = Color(theme.keySecondaryTextColor).copy(alpha = 0.7f),
@@ -226,7 +284,7 @@ fun KeyView(
                     Icon(
                         painter = painterResource(id = iconRes),
                         contentDescription = "Shift",
-                        tint = textColor,
+                        tint = effectiveTextColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -234,7 +292,7 @@ fun KeyView(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_backspace),
                         contentDescription = "Backspace",
-                        tint = textColor,
+                        tint = effectiveTextColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -242,7 +300,7 @@ fun KeyView(
                     if (actionImeLabel != null) {
                         Text(
                             text = actionImeLabel,
-                            color = textColor,
+                            color = effectiveTextColor,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -250,7 +308,7 @@ fun KeyView(
                         Icon(
                             painter = painterResource(id = actionIconRes),
                             contentDescription = "Action",
-                            tint = textColor,
+                            tint = effectiveTextColor,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -258,7 +316,7 @@ fun KeyView(
                 KeyType.SPACE -> {
                     Text(
                         text = "Sboard",
-                        color = textColor.copy(alpha = 0.45f),
+                        color = effectiveTextColor.copy(alpha = if (theme.spaceClouds) 0.9f else 0.45f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -267,7 +325,7 @@ fun KeyView(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_emoji),
                         contentDescription = "Emoji",
-                        tint = textColor,
+                        tint = effectiveTextColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -277,12 +335,34 @@ fun KeyView(
                     } else {
                         key.primaryLabel
                     }
-                    Text(
-                        text = displayText,
-                        color = textColor,
-                        fontSize = if (displayText.length > 2) 12.sp else 16.sp,
-                        fontWeight = if (key.type == KeyType.CHARACTER) FontWeight.Normal else FontWeight.Medium
-                    )
+                    if (keyIconRes != null) {
+                        // Tema bergambar: ikon di atas, huruf kecil di bawah.
+                        // painterResource meng-cache bitmap hasil decode per resource.
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = keyIconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(25.dp)
+                            )
+                            Text(
+                                text = displayText.uppercase(),
+                                color = effectiveTextColor,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 12.sp
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = displayText,
+                            color = effectiveTextColor,
+                            fontSize = if (displayText.length > 2) 12.sp else 16.sp,
+                            fontWeight = if (key.type == KeyType.CHARACTER) FontWeight.Normal else FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
@@ -429,4 +509,31 @@ private fun FloatingKeyBubble(
             )
         }
     }
+}
+
+/** Gradasi vertikal dari data tema; null bila tema tidak mendefinisikannya (0). */
+internal fun gradientBrush(topColor: Long, bottomColor: Long): Brush? {
+    if (topColor == 0L || bottomColor == 0L) return null
+    return Brush.verticalGradient(listOf(Color(topColor), Color(bottomColor)))
+}
+
+/**
+ * Nama aset tema (data serializable) -> resource drawable bawaan.
+ * Nama tak dikenal = null, tombol jatuh ke teks biasa. Fondasi import/export:
+ * tema hasil impor nanti membawa nama asetnya sendiri tanpa ubah jalur render.
+ */
+internal fun themeAssetRes(assetName: String): Int? = when (assetName) {
+    "theme_weather_sun" -> R.drawable.theme_weather_sun
+    "theme_weather_sun_cloud" -> R.drawable.theme_weather_sun_cloud
+    "theme_weather_cloud" -> R.drawable.theme_weather_cloud
+    "theme_weather_rain" -> R.drawable.theme_weather_rain
+    "theme_weather_storm" -> R.drawable.theme_weather_storm
+    "theme_weather_tornado" -> R.drawable.theme_weather_tornado
+    "theme_weather_umbrella" -> R.drawable.theme_weather_umbrella
+    "theme_weather_rainbow" -> R.drawable.theme_weather_rainbow
+    "theme_weather_moon" -> R.drawable.theme_weather_moon
+    "theme_weather_snow" -> R.drawable.theme_weather_snow
+    "theme_weather_wind" -> R.drawable.theme_weather_wind
+    "theme_weather_cloud_stars" -> R.drawable.theme_weather_cloud_stars
+    else -> null
 }
