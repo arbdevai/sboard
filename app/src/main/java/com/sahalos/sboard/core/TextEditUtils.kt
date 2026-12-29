@@ -4,7 +4,7 @@ package com.sahalos.sboard.core
  * Helper murni pengeditan teks untuk IME (v1.0.49).
  *
  * Semua fungsi di sini bebas Android framework supaya bisa di-unit-test
- * di JVM biasa (pola yang sama dengan SyncUtils).
+ * di JVM biasa.
  *
  * Latar belakang: `InputConnection.deleteSurroundingText` menghitung
  * panjang dalam unit UTF-16, BUKAN grafem. Emoji di luar BMP (mis. 🤣

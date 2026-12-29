@@ -90,8 +90,6 @@ import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
-import com.sahalos.sboard.sync.ClipboardSyncManager
-import com.sahalos.sboard.sync.SyncLog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,7 +102,6 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     preferences: SboardPreferences,
     clipboardManager: SboardClipboardManager,
-    syncManager: ClipboardSyncManager,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -833,15 +830,6 @@ fun SettingsScreen(
 
             }
 
-            if (selectedCategory == SettingsCategory.SYNC) {
-            // 6. SEKSI SINKRONISASI CLIPBOARD (v1.0.38)
-            ClipboardSyncSection(
-                syncManager = syncManager,
-                onOpenLogPage = { selectedCategoryId = SettingsCategory.LOG.id }
-            )
-
-            }
-
             if (selectedCategory == SettingsCategory.UPDATE) {
             // 7. SEKSI PEMBARUAN APLIKASI (IN-APP UPDATER)
             Card(
@@ -1111,16 +1099,12 @@ fun SettingsScreen(
 
             }
 
-            // 9. HALAMAN LOG (v1.0.40 bag. 3): SATU log terpadu — event
-            // SyncLog (live, persisten) + entri crash (file). Dulu menu ini
-            // hanya menampilkan crash ("Belum ada crash tercatat") sehingga
-            // terlihat kosong/tidak guna.
+            // 9. HALAMAN LOG: entri crash lokal (file). Bagian log
+            // sinkronisasi dihapus di v1.0.50 bersama fitur sync cloud.
             if (selectedCategory == SettingsCategory.LOG) {
                 SettingsLogPage(
-                    syncManager = syncManager,
                     crashEntries = crashEntries,
                     onClearLogs = {
-                        syncManager.clearSyncLog()
                         CrashLogManager.clear(context)
                         crashEntries = emptyList()
                         crashCount = 0
@@ -1240,10 +1224,9 @@ private fun SectionTitle(title: String) {
 }
 
 /**
- * Baris switch standar Pengaturan (v1.0.39): dipakai semua seksi, termasuk
- * seksi sinkronisasi (dulu ada duplikat `SyncSwitchRow` di
- * ClipboardSyncSection.kt). Judul 14sp SemiBold, subjudul 12sp
- * onSurfaceVariant — satu pola untuk seluruh layar.
+ * Baris switch standar Pengaturan (v1.0.39): dipakai semua seksi.
+ * Judul 14sp SemiBold, subjudul 12sp onSurfaceVariant — satu pola
+ * untuk seluruh layar.
  */
 @Composable
 internal fun SettingSwitchRow(
@@ -1406,31 +1389,25 @@ private fun SettingsCategoryList(onSelect: (SettingsCategory) -> Unit) {
 }
 
 /**
- * Halaman Log terpadu (v1.0.40 bag. 3): SATU log yang benar-benar berisi
- * sesuatu — event SyncLog (live, persisten ke file) + entri crash (file).
- * Dulu halaman ini hanya menampilkan crash ("Belum ada crash tercatat")
- * sehingga terlihat kosong/tidak guna. Salin/Bagikan/Hapus berlaku untuk
- * kedua sumber sekaligus.
+ * Halaman Log: entri crash lokal (file). Dulu halaman ini juga memuat
+ * event sinkronisasi; bagian itu dihapus di v1.0.50 bersama fitur sync
+ * cloud. Salin/Bagikan/Hapus berlaku untuk log crash.
  */
 @Composable
 private fun SettingsLogPage(
-    syncManager: ClipboardSyncManager,
     crashEntries: List<CrashEntry>,
     onClearLogs: () -> Unit
 ) {
     val context = LocalContext.current
-    val syncEvents by syncManager.syncLogEvents.collectAsStateWithLifecycle()
 
     fun combinedShareText(): String {
-        val syncPart = SyncLog.shareText()
-        val crashPart = CrashLogManager.shareText(context)
-        return "$syncPart\n\n--- Log Crash ---\n$crashPart"
+        return CrashLogManager.shareText(context)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = "Semua event tercatat di HP ini, tidak dikirim ke mana pun. " +
-                "Kirim log ini kalau sinkronisasi bermasalah.",
+                "Kirim log ini kalau aplikasi bermasalah.",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1478,31 +1455,6 @@ private fun SettingsLogPage(
                 Text("Hapus", fontSize = 13.sp)
             }
         }
-
-        Text(
-            text = "Log Sinkronisasi (${syncEvents.size})",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp
-        )
-        if (syncEvents.isEmpty()) {
-            Text(
-                text = "Belum ada event sinkronisasi. Masuk dan sinkronisasi akan tercatat di sini.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                syncEvents.reversed().forEach { event ->
-                    Text(
-                        text = "[${SyncLog.formatTime(event.timestamp)}] ${event.tag}: ${event.message}",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Text(
             text = "Log Crash (${crashEntries.size})",

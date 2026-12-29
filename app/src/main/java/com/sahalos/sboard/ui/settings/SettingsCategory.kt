@@ -28,11 +28,6 @@ enum class SettingsCategory(val id: String, val title: String, val subtitle: Str
         "Papan Klip",
         "Riwayat klip dan pembersihan"
     ),
-    SYNC(
-        "sync",
-        "Sinkronisasi Multi-Perangkat",
-        "Akun Google, room, invite, anggota"
-    ),
     UPDATE(
         "update",
         "Pembaruan Aplikasi",
@@ -46,7 +41,7 @@ enum class SettingsCategory(val id: String, val title: String, val subtitle: Str
     LOG(
         "log",
         "Log",
-        "Log sinkronisasi dan log crash di HP ini"
+        "Log crash di HP ini"
     );
 
     companion object {
