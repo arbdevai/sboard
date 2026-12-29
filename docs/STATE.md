@@ -1642,3 +1642,48 @@
       lalu hapus sekali → emoji hilang utuh, tidak ada kotak ◆;
       (2) ketik kata + spasi, hapus balik masuk ke kata → saran teks
       muncul lagi; (3) pilih saran, hapus hurufnya → saran muncul lagi.
+  - **Entri 55 — v1.0.50: sinkronisasi clipboard cloud DIHAPUS
+    (2026-12-30).** Keputusan user: fitur sync cloud cacat — 11 rilis
+    (v1.0.38–v1.0.48) mayoritas berisi perbaikan sync, tetapi klip dari
+    perangkat lain tidak pernah terbukti tiba di HP user (log
+    2026-12-20: puluhan "Kirim", nol "Terima"). User memilih hapus
+    sekalian, bukan migrasi jaringan lokal dan bukan perbaiki cloud.
+    - **Yang dihapus:** package `sync` utuh (ClipboardSyncManager
+      1.717 baris, SyncKeyStore, ClipboardCrypto, SyncLog, SyncUtils —
+      total 2.515 baris), `ClipboardSyncSection.kt` (787 baris),
+      4 test sync, kategori Pengaturan "Sinkronisasi
+      Multi-Perangkat" (Pengaturan kini 7 kategori), bagian log
+      sinkronisasi di halaman Log (log crash tetap), callback
+      `onLocalClip`, prefs `sync_enabled`/`sync_active_room`, dan
+      semua referensi di SboardIME/MainActivity/SboardApplication/
+      SettingsScreen. Dependensi: firebase-database, firebase-auth,
+      firebase-appcheck-playintegrity, play-services-auth, kedua BoM
+      Firebase (modern 35.2.0, legacy 32.8.0), plugin
+      google-services, dan langkah decode secret GOOGLE_SERVICES_JSON
+      di CI. Klaim fitur sync di README + landing page dihapus
+      (riwayat rilis lama di landing page dibiarkan sebagai sejarah).
+    - **Yang TIDAK berubah:** riwayat clipboard lokal + deteksi klip
+      sensitif, saran kata/dictionary/Trie/learned words, flavor
+      legacy (minSdk 21, Compose BOM legacy), updater in-app,
+      permission INTERNET.
+    - **Ditinggal:** project Firebase `sboard-clipboard` dan secret
+      GOOGLE_SERVICES_JSON di GitHub tidak dipakai lagi (tidak
+      dihapus; penghapusan secret/project opsional, keputusan user).
+      Data lama di perangkat (kunci ruang di SharedPreferences, file
+      log sync) tidak dibersihkan aktif — tidak dibaca lagi oleh
+      aplikasi.
+    - **Per bagian (commit lokal):** Bag.1 hapus code+UI (`d6a5546`,
+      18 file, +17/−4.006), Bag.2 hapus dependensi+plugin+CI
+      (`cec930f`, 5 file, +4/−63), Bag.3 rilis ini. Grep bukti nol
+      untuk semua identifier sync/Firebase di `app/src` dan build
+      files + workflow; syntax checker 0 hard errors tiap bagian.
+    - **Status push/CI saat entri ini ditulis:** PAT arbdevai
+      kedaluwarsa (HTTP 401, terverifikasi 2026-12-30) — ketiga
+      commit masih lokal, push + CI menunggu PAT diperbarui user.
+      Ukuran APK baru vs lama (modern 5.417.641 byte, legacy
+      2.940.324 byte) belum terukur sampai CI jalan.
+    - **Verifikasi user (pending):** update ke v1.0.50 → (1) menu
+      Sinkronisasi hilang dari Pengaturan, halaman Log hanya log
+      crash; (2) riwayat clipboard lokal tetap jalan, klip sensitif
+      tetap tidak direkam; (3) saran kata tidak berubah;
+      (4) update in-app dari v1.0.49 berhasil.

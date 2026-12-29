@@ -40,10 +40,6 @@ memilih APK yang cocok dengan Android pengunjung).
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
 - **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai.
-- **Sinkronisasi clipboard multi-perangkat** — salin di satu perangkat,
-  tempel di perangkat lain secara real-time (Firebase, teks saja, enkripsi
-  end-to-end AES-256-GCM, kedaluwarsa 1 jam). Masuk dengan Google, buat
-  ruang pribadi otomatis, undang akun lain dengan kode invite 8 karakter.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
@@ -61,10 +57,8 @@ Android 5.1.1).
 - **Dukungan:** Android 5.0 (API 21) sampai Android 9 (API 28). Secara teknis
   APK legacy juga bisa dipasang di Android 10 ke atas, tapi HP Android 10+
   sebaiknya memakai varian modern (library lebih baru).
-- **Fitur sama** dengan varian modern, termasuk sinkronisasi clipboard.
-  Bedanya ada di library yang dipakai (Compose 1.8.1 dan Firebase BoM 32.8.0,
-  yang masih mendukung API 21) dan di kripto: di API 21–22, kunci master AES
-  dibungkus dengan RSA-2048 (AES Keystore baru tersedia dari API 23).
+- **Fitur sama** dengan varian modern. Bedanya ada di library yang dipakai
+  (Compose 1.8.1, yang masih mendukung API 21).
 - **Paket dan tanda tangan sama** (`com.sahalos.sboard`, sertifikat rilis yang
   sama), jadi data dan pengaturan terbawa. `versionCode` legacy = modern
   + 50000, supaya pembaruan dalam aplikasi tidak tertukar antar varian.
@@ -136,7 +130,7 @@ docs/STATE.md     Catatan perubahan per versi
 
 Varian modern dan legacy didefinisikan sebagai product flavor di
 `app/build.gradle.kts` (`dimension = "api"`); dependensi per flavor
-(Compose BOM, Firebase BoM, activity-compose, lifecycle) diatur di
+(Compose BOM, activity-compose, lifecycle) diatur di
 `gradle/libs.versions.toml`.
 
 ## Riwayat versi
