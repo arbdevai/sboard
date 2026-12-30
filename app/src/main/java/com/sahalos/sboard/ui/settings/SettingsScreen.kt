@@ -89,6 +89,8 @@ import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.CustomShortcut
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
+import com.sahalos.sboard.data.theme.ThemePackageCodec
+import com.sahalos.sboard.data.theme.ThemeStore
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
 import com.sahalos.sboard.ui.keyboard.gradientBrush
@@ -145,6 +147,9 @@ fun SettingsScreen(
 
     // Cadangan & Log (v1.0.35, v1.0.40 bag. 3: log jadi halaman terpadu)
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var installedThemes by remember { mutableStateOf(ThemeStore.installedThemes(context)) }
+    var themeFileStatus by remember { mutableStateOf<String?>(null) }
+    var pendingThemeExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var crashCount by remember { mutableStateOf(0) }
     var crashEntries by remember { mutableStateOf<List<CrashEntry>>(emptyList()) }
 
@@ -190,6 +195,27 @@ fun SettingsScreen(
                 }
                 backupStatus = result.getOrElse { "Gagal mengimpor: ${it.message}" }
                 Toast.makeText(context, backupStatus, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val themeExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val bytes = pendingThemeExportBytes
+        pendingThemeExportBytes = null
+        if (uri != null && bytes != null) {
+            coroutineScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(bytes)
+                        } ?: error("Tidak bisa membuka berkas tujuan.")
+                    }
+                    "Tema berhasil diekspor."
+                }
+                themeFileStatus = result.getOrElse { "Gagal mengekspor tema: ${it.message}" }
+                Toast.makeText(context, themeFileStatus, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -462,7 +488,8 @@ fun SettingsScreen(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            SboardTheme.AvailableThemes.forEach { itemTheme ->
+                            installedThemes.forEach { installedTheme ->
+                                val itemTheme = installedTheme.theme
                                 val isSelected = itemTheme.id == themeId
                                 ThemePreviewCard(
                                     theme = itemTheme,
@@ -474,6 +501,58 @@ fun SettingsScreen(
                                     }
                                 )
                             }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Berkas Tema",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "Ekspor tema aktif jadi satu berkas .sboard-theme berisi data tema dan ikonnya. Berkas ini bisa disimpan atau dibagikan.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val result = runCatching {
+                                        val activeTheme = installedThemes
+                                            .firstOrNull { it.theme.id == themeId }
+                                            ?: installedThemes.first()
+                                        val bytes = withContext(Dispatchers.IO) {
+                                            ThemeStore.exportPackage(context, activeTheme)
+                                        }
+                                        pendingThemeExportBytes = bytes
+                                        ThemePackageCodec.suggestedFileName(activeTheme.originalTheme)
+                                    }
+                                    result.onSuccess { fileName ->
+                                        themeExportLauncher.launch(fileName)
+                                    }.onFailure { error ->
+                                        pendingThemeExportBytes = null
+                                        themeFileStatus = "Gagal mengekspor tema: ${error.message}"
+                                        Toast.makeText(
+                                            context,
+                                            themeFileStatus,
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Ekspor tema aktif", fontSize = 13.sp)
+                        }
+                        themeFileStatus?.let { status ->
+                            Text(
+                                text = status,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 

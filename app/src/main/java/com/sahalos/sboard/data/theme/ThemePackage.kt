@@ -1,0 +1,375 @@
+package com.sahalos.sboard.data.theme
+
+import com.sahalos.sboard.model.SboardTheme
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * Format berkas tema Sboard (`.sboard-theme`): arsip ZIP berisi
+ * `theme.json` dan ikon yang dirujuk `keyIconMap` di folder `icons/`.
+ *
+ * Berkas tema murni data + gambar. Tidak ada code yang dijalankan dari
+ * berkas ini. Semua batas di bawah divalidasi sebelum tema dipasang,
+ * supaya berkas rusak/berbahaya ditolak dengan pesan yang jelas.
+ */
+@Serializable
+data class ThemePackageManifest(
+    val formatVersion: Int,
+    val theme: SboardTheme,
+    val author: String = ""
+)
+
+data class ThemeIconData(
+    val extension: String,
+    val bytes: ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ThemeIconData) return false
+        return extension == other.extension && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int = 31 * extension.hashCode() + bytes.contentHashCode()
+}
+
+data class DecodedThemePackage(
+    val manifest: ThemePackageManifest,
+    val icons: Map<String, ThemeIconData>
+)
+
+class ThemePackageException(message: String) : IllegalArgumentException(message)
+
+object ThemePackageCodec {
+    const val CURRENT_FORMAT_VERSION = 1
+    const val FILE_EXTENSION = "sboard-theme"
+
+    const val MAX_PACKAGE_BYTES = 5 * 1024 * 1024
+    const val MAX_JSON_BYTES = 256 * 1024
+    const val MAX_ICON_COUNT = 64
+    const val MAX_ICON_BYTES = 1024 * 1024
+    const val MAX_TOTAL_ICON_BYTES = 4 * 1024 * 1024
+    const val MAX_ICON_DIMENSION = 512
+    const val MAX_ICON_PIXELS = 512 * 512
+
+    private const val MAX_ZIP_ENTRIES = 80
+    private const val MAX_KEY_ICON_ENTRIES = 128
+    private const val ZIP_ENTRY_TIME_MS = 315_532_800_000L // 1980-01-01, deterministik
+
+    private val idPattern = Regex("[A-Za-z0-9_-]{1,80}")
+    private val assetPattern = Regex("[A-Za-z0-9_-]{1,80}")
+    private val iconEntryPattern = Regex("icons/([A-Za-z0-9_-]{1,80})\\.(webp|png)")
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encode(
+        theme: SboardTheme,
+        author: String = "",
+        icons: Map<String, ThemeIconData>
+    ): ByteArray {
+        val manifest = ThemePackageManifest(
+            formatVersion = CURRENT_FORMAT_VERSION,
+            theme = theme,
+            author = author.trim()
+        )
+        validateManifest(manifest)
+        validateIcons(theme, icons)
+
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            zip.setLevel(9)
+            writeEntry(zip, "theme.json", json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
+            icons.keys.sorted().forEach { assetName ->
+                val icon = icons.getValue(assetName)
+                writeEntry(zip, "icons/$assetName.${icon.extension}", icon.bytes)
+            }
+        }
+        val bytes = output.toByteArray()
+        if (bytes.size > MAX_PACKAGE_BYTES) {
+            throw ThemePackageException("Berkas tema terlalu besar (maksimal 5 MB).")
+        }
+        return bytes
+    }
+
+    fun decode(bytes: ByteArray): DecodedThemePackage {
+        if (bytes.isEmpty()) {
+            throw ThemePackageException("Berkas tema kosong.")
+        }
+        if (bytes.size > MAX_PACKAGE_BYTES) {
+            throw ThemePackageException("Berkas tema terlalu besar (maksimal 5 MB).")
+        }
+
+        var manifestBytes: ByteArray? = null
+        val icons = linkedMapOf<String, ThemeIconData>()
+        val seenEntries = mutableSetOf<String>()
+        var entryCount = 0
+        var totalUncompressed = 0L
+
+        try {
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) {
+                        throw ThemePackageException("Berkas tema berisi terlalu banyak berkas.")
+                    }
+                    val name = entry.name
+                    if (!seenEntries.add(name)) {
+                        throw ThemePackageException("Berkas tema berisi entri ganda: $name")
+                    }
+                    when {
+                        name == "theme.json" && !entry.isDirectory -> {
+                            val data = readEntry(zip, MAX_JSON_BYTES, "Data tema terlalu besar.")
+                            totalUncompressed += data.size
+                            manifestBytes = data
+                        }
+                        name == "icons/" && entry.isDirectory -> {
+                            // Folder ikon; tidak ada isi yang perlu dibaca.
+                        }
+                        else -> {
+                            val match = iconEntryPattern.matchEntire(name)
+                                ?: throw ThemePackageException(
+                                    "Isi berkas tema tidak dikenal: $name"
+                                )
+                            if (entry.isDirectory) {
+                                throw ThemePackageException("Isi berkas tema tidak dikenal: $name")
+                            }
+                            val assetName = match.groupValues[1]
+                            val extension = match.groupValues[2]
+                            if (icons.containsKey(assetName)) {
+                                throw ThemePackageException("Ikon tema ganda: $assetName")
+                            }
+                            if (icons.size >= MAX_ICON_COUNT) {
+                                throw ThemePackageException("Ikon tema terlalu banyak (maksimal 64).")
+                            }
+                            val data = readEntry(zip, MAX_ICON_BYTES, "Ikon tema terlalu besar: $assetName")
+                            totalUncompressed += data.size
+                            if (totalUncompressed > MAX_PACKAGE_BYTES) {
+                                throw ThemePackageException("Isi berkas tema terlalu besar setelah dibuka.")
+                            }
+                            icons[assetName] = ThemeIconData(extension, data)
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+        } catch (e: ThemePackageException) {
+            throw e
+        } catch (e: Exception) {
+            throw ThemePackageException("Berkas tema tidak bisa dibuka. Pastikan berkasnya .sboard-theme yang utuh.")
+        }
+
+        val themeJson = manifestBytes
+            ?: throw ThemePackageException("Berkas tema tidak berisi theme.json.")
+        val manifest = parseManifest(themeJson)
+        validateManifest(manifest)
+        validateIcons(manifest.theme, icons)
+        return DecodedThemePackage(manifest = manifest, icons = icons)
+    }
+
+    fun suggestedFileName(theme: SboardTheme): String {
+        val base = theme.name
+            .replace(Regex("[^A-Za-z0-9]+"), "-")
+            .trim('-')
+            .take(60)
+            .trim('-')
+            .ifEmpty { theme.id }
+        return "$base.$FILE_EXTENSION"
+    }
+
+    /** Dipakai lapisan Android setelah membaca dimensi ikon tanpa decode penuh. */
+    fun validateIconDimensions(assetName: String, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) {
+            throw ThemePackageException("Ikon tema tidak bisa dibaca: $assetName")
+        }
+        if (width > MAX_ICON_DIMENSION || height > MAX_ICON_DIMENSION ||
+            width.toLong() * height.toLong() > MAX_ICON_PIXELS
+        ) {
+            throw ThemePackageException(
+                "Ikon tema terlalu besar dimensinya: $assetName (maksimal 512x512)."
+            )
+        }
+    }
+
+    private fun writeEntry(zip: ZipOutputStream, name: String, bytes: ByteArray) {
+        val entry = ZipEntry(name).apply { time = ZIP_ENTRY_TIME_MS }
+        zip.putNextEntry(entry)
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    private fun readEntry(input: InputStream, maxBytes: Int, tooLargeMessage: String): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) throw ThemePackageException(tooLargeMessage)
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
+
+    private fun parseManifest(bytes: ByteArray): ThemePackageManifest {
+        val text = try {
+            bytes.toString(Charsets.UTF_8)
+        } catch (e: Exception) {
+            throw ThemePackageException("Data tema rusak dan tidak bisa dibaca.")
+        }
+        val root = try {
+            json.parseToJsonElement(text) as? JsonObject
+                ?: throw ThemePackageException("Data tema rusak: format JSON tidak dikenal.")
+        } catch (e: ThemePackageException) {
+            throw e
+        } catch (e: Exception) {
+            throw ThemePackageException("Data tema rusak: JSON tidak valid.")
+        }
+
+        val formatVersion = (root["formatVersion"] as? JsonPrimitive)?.intOrNull
+            ?: throw ThemePackageException("Data tema rusak: versi format tidak ada.")
+        if (formatVersion != CURRENT_FORMAT_VERSION) {
+            throw ThemePackageException(
+                "Versi format tema tidak dikenal (versi $formatVersion). Perbarui Sboard lalu coba lagi."
+            )
+        }
+        val themeObject = root["theme"] as? JsonObject
+            ?: throw ThemePackageException("Data tema rusak: data tema tidak ada.")
+        val themeId = (themeObject["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val themeName = (themeObject["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (themeId.isNullOrBlank() || themeName.isNullOrBlank()) {
+            throw ThemePackageException("Data tema rusak: id atau nama tema tidak ada.")
+        }
+
+        return try {
+            json.decodeFromString<ThemePackageManifest>(text)
+        } catch (e: Exception) {
+            throw ThemePackageException("Data tema rusak dan tidak bisa dibaca.")
+        }
+    }
+
+    private fun validateManifest(manifest: ThemePackageManifest) {
+        if (manifest.formatVersion != CURRENT_FORMAT_VERSION) {
+            throw ThemePackageException(
+                "Versi format tema tidak dikenal (versi ${manifest.formatVersion}). Perbarui Sboard lalu coba lagi."
+            )
+        }
+        if (manifest.author.length > 80 || manifest.author.any { it.isISOControl() }) {
+            throw ThemePackageException("Data tema rusak: nama penulis tidak valid.")
+        }
+        validateTheme(manifest.theme)
+    }
+
+    private fun validateTheme(theme: SboardTheme) {
+        if (!idPattern.matches(theme.id)) {
+            throw ThemePackageException("Data tema rusak: id tema tidak valid.")
+        }
+        if (theme.name.isBlank() || theme.name.length > 80 ||
+            theme.name.any { it.isISOControl() }
+        ) {
+            throw ThemePackageException("Data tema rusak: nama tema tidak valid.")
+        }
+        if (theme.keyCornerRadiusDp !in 0..32 || theme.keyElevationDp !in 0..16) {
+            throw ThemePackageException("Data tema rusak: ukuran tombol di luar batas.")
+        }
+        val colors = listOf(
+            theme.backgroundColor,
+            theme.surfaceColor,
+            theme.keyBackgroundColor,
+            theme.keyActionColor,
+            theme.keyTextColor,
+            theme.keySecondaryTextColor,
+            theme.accentColor,
+            theme.keyGradientTopColor,
+            theme.keyGradientBottomColor,
+            theme.actionGradientTopColor,
+            theme.actionGradientBottomColor,
+            theme.backgroundGradientTopColor,
+            theme.backgroundGradientBottomColor,
+            theme.spaceGradientTopColor,
+            theme.spaceGradientBottomColor
+        )
+        if (colors.any { it !in 0..0xFFFF_FFFFL }) {
+            throw ThemePackageException("Data tema rusak: nilai warna tidak valid.")
+        }
+        if (theme.keyIconMap.size > MAX_KEY_ICON_ENTRIES) {
+            throw ThemePackageException("Data tema rusak: pemetaan ikon terlalu banyak.")
+        }
+        theme.keyIconMap.forEach { (label, assetName) ->
+            if (label.isEmpty() || label.length > 32 || label.any { it.isISOControl() || it == '/' || it == '\\' }) {
+                throw ThemePackageException("Data tema rusak: label tombol ikon tidak valid.")
+            }
+            if (!assetPattern.matches(assetName)) {
+                throw ThemePackageException("Data tema rusak: nama ikon tidak valid: $assetName")
+            }
+        }
+    }
+
+    private fun validateIcons(theme: SboardTheme, icons: Map<String, ThemeIconData>) {
+        val referenced = theme.keyIconMap.values.toSet()
+        if (referenced.size > MAX_ICON_COUNT || icons.size > MAX_ICON_COUNT) {
+            throw ThemePackageException("Ikon tema terlalu banyak (maksimal 64).")
+        }
+        val missing = referenced - icons.keys
+        if (missing.isNotEmpty()) {
+            throw ThemePackageException("Ikon tema hilang dari berkas: ${missing.sorted().first()}")
+        }
+        val extra = icons.keys - referenced
+        if (extra.isNotEmpty()) {
+            throw ThemePackageException("Berkas tema berisi ikon yang tidak dipakai: ${extra.sorted().first()}")
+        }
+        var total = 0L
+        icons.forEach { (assetName, icon) ->
+            if (!assetPattern.matches(assetName)) {
+                throw ThemePackageException("Nama ikon tidak valid: $assetName")
+            }
+            if (icon.extension != "webp" && icon.extension != "png") {
+                throw ThemePackageException("Format ikon tidak didukung: $assetName")
+            }
+            if (icon.bytes.isEmpty() || icon.bytes.size > MAX_ICON_BYTES) {
+                throw ThemePackageException("Ikon tema terlalu besar: $assetName")
+            }
+            if (!hasValidMagic(icon)) {
+                throw ThemePackageException("Ikon tema rusak atau formatnya tidak cocok: $assetName")
+            }
+            total += icon.bytes.size
+        }
+        if (total > MAX_TOTAL_ICON_BYTES) {
+            throw ThemePackageException("Total ikon tema terlalu besar (maksimal 4 MB).")
+        }
+    }
+
+    private fun hasValidMagic(icon: ThemeIconData): Boolean {
+        val bytes = icon.bytes
+        return when (icon.extension) {
+            "png" -> bytes.size >= 8 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4E.toByte() &&
+                bytes[3] == 0x47.toByte() &&
+                bytes[4] == 0x0D.toByte() &&
+                bytes[5] == 0x0A.toByte() &&
+                bytes[6] == 0x1A.toByte() &&
+                bytes[7] == 0x0A.toByte()
+            "webp" -> bytes.size >= 12 &&
+                bytes.copyOfRange(0, 4).contentEquals("RIFF".toByteArray(Charsets.US_ASCII)) &&
+                bytes.copyOfRange(8, 12).contentEquals("WEBP".toByteArray(Charsets.US_ASCII))
+            else -> false
+        }
+    }
+}

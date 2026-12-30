@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sahalos.sboard.R
+import com.sahalos.sboard.data.theme.BuiltInThemeAssets
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
 import com.sahalos.sboard.model.ModifierState
@@ -522,18 +523,4 @@ internal fun gradientBrush(topColor: Long, bottomColor: Long): Brush? {
  * Nama tak dikenal = null, tombol jatuh ke teks biasa. Fondasi import/export:
  * tema hasil impor nanti membawa nama asetnya sendiri tanpa ubah jalur render.
  */
-internal fun themeAssetRes(assetName: String): Int? = when (assetName) {
-    "theme_weather_sun" -> R.drawable.theme_weather_sun
-    "theme_weather_sun_cloud" -> R.drawable.theme_weather_sun_cloud
-    "theme_weather_cloud" -> R.drawable.theme_weather_cloud
-    "theme_weather_rain" -> R.drawable.theme_weather_rain
-    "theme_weather_storm" -> R.drawable.theme_weather_storm
-    "theme_weather_tornado" -> R.drawable.theme_weather_tornado
-    "theme_weather_umbrella" -> R.drawable.theme_weather_umbrella
-    "theme_weather_rainbow" -> R.drawable.theme_weather_rainbow
-    "theme_weather_moon" -> R.drawable.theme_weather_moon
-    "theme_weather_snow" -> R.drawable.theme_weather_snow
-    "theme_weather_wind" -> R.drawable.theme_weather_wind
-    "theme_weather_cloud_stars" -> R.drawable.theme_weather_cloud_stars
-    else -> null
-}
+internal fun themeAssetRes(assetName: String): Int? = BuiltInThemeAssets.resId(assetName)
