@@ -154,6 +154,10 @@ fun SettingsScreen(
     var pendingThemeImport by remember { mutableStateOf<DecodedThemePackage?>(null) }
     var pendingDeleteTheme by remember { mutableStateOf<InstalledTheme?>(null) }
     var showThemePage by rememberSaveable { mutableStateOf(false) }
+    var showThemeGallery by rememberSaveable { mutableStateOf(false) }
+    // Import yang berasal dari galeri in-app: sesudah terpasang,
+    // kembali ke halaman Tema supaya tema baru terlihat di grid.
+    var pendingImportFromGallery by remember { mutableStateOf(false) }
     var crashCount by remember { mutableStateOf(0) }
     var crashEntries by remember { mutableStateOf<List<CrashEntry>>(emptyList()) }
 
@@ -181,13 +185,17 @@ fun SettingsScreen(
         }
         result.onSuccess { decoded ->
             pendingThemeImport = decoded
+            pendingImportFromGallery = false
             selectedCategoryId = SettingsCategory.DISPLAY.id
             showThemePage = true
+            showThemeGallery = false
             themeFileStatus = null
         }.onFailure { error ->
             pendingThemeImport = null
+            pendingImportFromGallery = false
             selectedCategoryId = SettingsCategory.DISPLAY.id
             showThemePage = true
+            showThemeGallery = false
             themeFileStatus = "Gagal mengimpor tema: ${error.message ?: "berkas tidak valid"}"
             Toast.makeText(context, themeFileStatus, Toast.LENGTH_LONG).show()
         }
@@ -277,20 +285,6 @@ fun SettingsScreen(
         }
     }
 
-    fun openThemeGallery() {
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse(THEME_GALLERY_URL)
-        )
-        runCatching { context.startActivity(intent) }.onFailure {
-            Toast.makeText(
-                context,
-                "Tidak ada browser untuk membuka galeri tema.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
     val themeImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -321,12 +315,18 @@ fun SettingsScreen(
     }
 
     // Tombol kembali sistem: dari halaman kategori kembali ke daftar.
-    BackHandler(enabled = selectedCategory != null && !showThemePage) {
+    BackHandler(enabled = selectedCategory != null && !showThemePage && !showThemeGallery) {
         selectedCategoryId = null
     }
     // Dari halaman Tema kembali ke Tampilan & Tata Letak.
-    BackHandler(enabled = showThemePage) {
+    BackHandler(enabled = showThemePage && !showThemeGallery) {
         showThemePage = false
+    }
+    // Dari galeri tema kembali ke halaman Tema. Unduhan yang sedang
+    // jalan ikut batal karena halaman galeri keluar dari komposisi,
+    // dan tidak ada tema setengah terpasang.
+    BackHandler(enabled = showThemeGallery) {
+        showThemeGallery = false
     }
 
     // IME Dynamic Status on Lifecycle ON_RESUME
@@ -365,7 +365,9 @@ fun SettingsScreen(
                 title = {
                     Column {
                         Text(
-                            text = if (showThemePage) {
+                            text = if (showThemeGallery) {
+                                "Galeri Tema"
+                            } else if (showThemePage) {
                                 "Tema Keyboard"
                             } else {
                                 selectedCategory?.title ?: "Pengaturan Sboard"
@@ -374,7 +376,9 @@ fun SettingsScreen(
                             fontSize = 19.sp
                         )
                         Text(
-                            text = if (showThemePage) {
+                            text = if (showThemeGallery) {
+                                "Unduh dan pasang tema"
+                            } else if (showThemePage) {
                                 "Pilih tampilan keyboard"
                             } else if (selectedCategory == null) {
                                 "v${BuildConfig.VERSION_NAME} • Sahal Board"
@@ -397,7 +401,27 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
-        if (showThemePage) {
+        if (showThemeGallery) {
+            ThemeGalleryPage(
+                installedThemes = installedThemes,
+                activeThemeId = themeId,
+                onApplyInstalledTheme = { installedTheme ->
+                    coroutineScope.launch {
+                        preferences.setThemeId(installedTheme.theme.id)
+                    }
+                    showThemeGallery = false
+                    showThemePage = true
+                    themeFileStatus = "Tema ${installedTheme.theme.name} dipakai."
+                },
+                onInstallDecodedTheme = { decoded ->
+                    pendingThemeImport = decoded
+                    pendingImportFromGallery = true
+                },
+                modifier = modifier
+                    .padding(innerPadding)
+                    .imePadding()
+            )
+        } else if (showThemePage) {
             ThemePage(
                 installedThemes = installedThemes,
                 activeThemeId = themeId,
@@ -408,7 +432,7 @@ fun SettingsScreen(
                     }
                 },
                 onImportTheme = { themeImportLauncher.launch(arrayOf("*/*")) },
-                onDownloadThemes = { openThemeGallery() },
+                onDownloadThemes = { showThemeGallery = true },
                 onExportTheme = { installedTheme -> exportTheme(installedTheme) },
                 onDeleteTheme = { installedTheme -> pendingDeleteTheme = installedTheme },
                 modifier = modifier
@@ -1273,7 +1297,10 @@ fun SettingsScreen(
                 BuildConfig.VERSION_NAME
             )
             AlertDialog(
-                onDismissRequest = { pendingThemeImport = null },
+                onDismissRequest = {
+                    pendingThemeImport = null
+                    pendingImportFromGallery = false
+                },
                 modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
                 containerColor = settingsSurface(),
                 shape = RoundedCornerShape(28.dp),
@@ -1335,6 +1362,11 @@ fun SettingsScreen(
                                 }
                                 result.onSuccess { installed ->
                                     pendingThemeImport = null
+                                    if (pendingImportFromGallery) {
+                                        pendingImportFromGallery = false
+                                        showThemeGallery = false
+                                        showThemePage = true
+                                    }
                                     themeFileStatus = "Tema ${installed.theme.name} berhasil dipasang."
                                     Toast.makeText(
                                         context,
@@ -1343,6 +1375,7 @@ fun SettingsScreen(
                                     ).show()
                                 }.onFailure { error ->
                                     pendingThemeImport = null
+                                    pendingImportFromGallery = false
                                     themeFileStatus =
                                         "Gagal memasang tema: ${error.message ?: "penyimpanan tidak bisa ditulis"}"
                                     Toast.makeText(
@@ -1360,7 +1393,10 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     OutlinedButton(
-                        onClick = { pendingThemeImport = null },
+                        onClick = {
+                            pendingThemeImport = null
+                            pendingImportFromGallery = false
+                        },
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text("Batal")

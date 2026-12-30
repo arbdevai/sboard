@@ -63,12 +63,6 @@ import com.sahalos.sboard.ui.keyboard.themeKeyShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Tujuan tombol "Unduh tema lain" — satu titik saja, supaya mudah diganti
- * (mis. jadi halaman galeri di dalam aplikasi) tanpa menyebar URL.
- */
-internal const val THEME_GALLERY_URL = "https://arbdevai.github.io/sboard/themes/"
-
 /** Aksi menu titik tiga pada kartu tema. */
 enum class ThemeCardAction {
     EXPORT,
