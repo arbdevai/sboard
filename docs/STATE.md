@@ -2334,3 +2334,36 @@
       tombol menunjukkan ¹; (2) baris angka khusus tetap angka
       normal; (3) matikan saklar Angka Tekan Lama Kecil, tekan
       lama balik angka normal; (4) legacy Android 5/J1 Ace.
+
+  - **Entri 69 — v1.0.62: angka kecil di layout baris angka
+    (2026-12-30).**
+    - **Audit (data, bukan asumsi):** user memakai baris angka
+      khusus; di layout itu label tekan lama qwerty adalah simbol
+      !@#$%^&*() (KeyLayoutProvider) dan tombol baris angka
+      secondaryLabel-nya null, jadi superscript v1.0.61 tidak
+      terjangkau sama sekali. Pemetaan tidak rusak, slot tekan lama
+      angkanya yang tidak ada.
+    - **Opsi A pilihan user:** tekan lama tombol baris angka khusus
+      meng-commit angka kecil superscript (tekan lama 2 terkirim
+      ²), ketuk biasa tetap angka normal, simbol tekan lama qwerty
+      utuh. Mengikuti saklar "Angka Tekan Lama Kecil": menyala =
+      secondaryLabel tombol baris angka adalah superscript-nya
+      (label sudut + gelembung pratinjau jujur menunjukkan hasil),
+      mati = secondaryLabel null, label sudut hilang dan tekan
+      lama kembali tidak menghasilkan apa-apa (bukan angka normal
+      dobel). Jalur Ctrl/Alt terminal dinormalkan ke digit asal.
+      Layout tanpa baris angka khusus, halaman simbol ?123, dan
+      numpad tidak berubah. Teks saklar di pengaturan diperbarui.
+    - **Implementasi (remote `f1c0372`):** LongPressDigit
+      numberRowSecondary + originalDigit, getNumberRow menerima
+      keadaan saklar, rows di SboardKeyboardView dibangun ulang
+      saat saklar berubah. Unit test pemetaan baris angka, saklar
+      mati, dan layout tanpa baris angka tetap.
+    - **Rilis:** versionName 1.0.62, versionCode modern 10062,
+      legacy 60062. Landing menyebut tekan lama baris angka.
+    - **Verifikasi user (pending):** update ke v1.0.62 di layout
+      baris angka + tema Pita -> (1) tekan lama 2 terkirim ²,
+      label sudut ² terlihat; (2) ketuk 2 tetap 2; (3) tekan lama
+      q tetap !; (4) matikan saklar, label sudut hilang dan tekan
+      lama baris angka tidak menghasilkan apa-apa; (5) layout
+      tanpa baris angka tekan lama q tetap ¹; (6) legacy.
