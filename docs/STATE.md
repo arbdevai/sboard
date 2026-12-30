@@ -2294,3 +2294,43 @@
       (3) mengetik cepat tidak terganggu gelembung/getar;
       (4) tema Pita/Salju + latar kustom tetap terbaca;
       (5) legacy Android 5/J1 Ace.
+  - **Entri 68 — v1.0.61: angka tekan lama kecil superscript
+    (2026-12-30).**
+    - **Asal + klarifikasi:** sesudah v1.0.60 user menegaskan
+      maksud keluhan angka tekan lama dengan contoh: "2 ini angka
+      masih harusnya kecil". Yang diminta bukan gelembung pratinjau,
+      melainkan karakter yang terkirim: tekan lama tombol berangka
+      sekunder harus meng-commit angka kecil superscript
+      (¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁰), bukan angka normal 1 2 3.
+    - **Implementasi (remote `aa28763`, CI run 52748221492 success):**
+      pemetaan murni `LongPressDigit.resolve` dipakai bersama oleh
+      label sekunder tombol, gelembung pratinjau, dan commit di
+      `SboardIME.handleKeyLongClick`, jadi yang terlihat selalu sama
+      dengan yang terkirim. Hanya secondaryLabel satu digit ASCII
+      yang diubah; simbol sekunder (! @ # dst saat baris angka
+      khusus aktif dan simbol baris lain) tidak berubah. Baris
+      angka khusus dan halaman simbol ?123 tetap menginput angka
+      normal. Jalur Ctrl/Alt terminal sengaja tetap memakai simbol
+      asli supaya shortcut tidak berubah.
+    - **Saklar:** "Angka Tekan Lama Kecil" di Pengetikan & Gestur,
+      default MENYALA sesuai mau user, dengan contoh ² vs 2 di teks
+      pengaturan. Dimatikan = tekan lama meng-commit angka normal
+      seperti sebelum v1.0.61 dan label tombol ikut angka normal.
+      Nilai saklar ikut backup JSON; cadangan lama tanpa field ini
+      tidak mengubah nilai sekarang. Unit test pemetaan
+      digit-ke-superscript, saklar mati, simbol tak berubah, dan
+      round-trip backup.
+    - **Audit jalur digit:** tidak ada deteksi OTP/kode berbasis
+      digit di aplikasi; sensitivitas clipboard berasal dari
+      metadata sistem, bukan parsing angka, jadi superscript tidak
+      bisa salah dikenali sebagai kode. Superscript bukan huruf,
+      sehingga mengakhiri composing word sama seperti digit dan
+      tidak masuk saran kata/pintasan.
+    - **Rilis:** versionName 1.0.61, versionCode modern 10061,
+      legacy 60061. Landing menyebut angka kecil tekan lama
+      (ikon SVG, tanpa emoji).
+    - **Verifikasi user (pending):** update ke v1.0.61 ->
+      (1) tekan lama q terkirim ¹ di WhatsApp/chat dan label
+      tombol menunjukkan ¹; (2) baris angka khusus tetap angka
+      normal; (3) matikan saklar Angka Tekan Lama Kecil, tekan
+      lama balik angka normal; (4) legacy Android 5/J1 Ace.
