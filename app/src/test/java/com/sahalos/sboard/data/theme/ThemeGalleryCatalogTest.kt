@@ -56,7 +56,7 @@ class ThemeGalleryCatalogTest {
             ?: throw AssertionError("docs/themes/catalog.json tidak ditemukan")
         val catalog = ThemeGalleryCatalogCodec.parse(file.readText(Charsets.UTF_8))
         assertEquals(
-            listOf("cyber_mecha", "rgb_neon", "pita_hitam", "pita_susu"),
+            listOf("cyber_mecha", "rgb_neon", "pita_hitam", "pita_susu", "salju_bening"),
             catalog.themes.map { it.id }
         )
 

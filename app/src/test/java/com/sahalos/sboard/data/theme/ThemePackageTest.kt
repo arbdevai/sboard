@@ -358,6 +358,51 @@ class ThemePackageTest {
     }
 
     @Test
+    fun galleryFile_saljuBeningInDocsDecodesWithBundledBackgroundAndFlakes() {
+        // Salju Bening hanya berkas galeri (bukan bawaan): latar es +
+        // kepingan salju ter-bundle, bentuk pill, gradasi kaca alpha.
+        // Fitur terbarunya gambar latar/bentuk pill/garis tepi/glow
+        // (v1.0.54), jadi tidak butuh update APK di atas itu.
+        val candidates = listOf(
+            java.io.File("../docs/themes/Salju-Bening.sboardtheme"),
+            java.io.File("docs/themes/Salju-Bening.sboardtheme")
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: throw AssertionError("docs/themes/Salju-Bening.sboardtheme tidak ditemukan")
+        val decoded = ThemePackageCodec.decode(file.readBytes())
+        val theme = decoded.manifest.theme
+        assertEquals("salju_bening", theme.id)
+        assertEquals("Salju Bening", theme.name)
+        assertEquals("Sboard", decoded.manifest.author)
+        assertEquals("1.0.54", decoded.manifest.minAppVersion)
+        assertEquals(
+            "1.0.54",
+            ThemePackageCodec.requiredMinAppVersion(theme)
+        )
+        assertTrue(ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.53"))
+        assertTrue(!ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.54"))
+        assertTrue(SboardTheme.AvailableThemes.none { it.id == theme.id })
+        assertEquals(
+            ThemePackageCodec.referencedAssetNames(theme),
+            decoded.icons.keys
+        )
+        assertEquals(4, decoded.icons.size)
+        assertTrue(decoded.icons.values.all { it.extension == "webp" })
+        assertEquals("salju_bg", theme.backgroundImageAsset)
+        assertEquals("pill", theme.keyShape)
+        assertEquals(
+            mapOf(
+                "e" to "salju_flake_a",
+                "u" to "salju_flake_b",
+                "h" to "salju_flake_c",
+                "k" to "salju_flake_a"
+            ),
+            theme.keyIconMap
+        )
+        assertEquals(false, theme.isDark)
+    }
+
+    @Test
     fun decode_oldThemeWithout1057FieldsUsesOldDefaults() {
         // Berkas sebelum v1.0.57: tanpa stiker spasi/strip/label fungsi.
         val decoded = ThemePackageCodec.decode(
