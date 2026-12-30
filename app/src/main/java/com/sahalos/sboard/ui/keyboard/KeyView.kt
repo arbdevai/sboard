@@ -35,9 +35,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GenericShape
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,14 +80,27 @@ fun KeyView(
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val coroutineScope = rememberCoroutineScope()
 
-    val shape = RoundedCornerShape(theme.keyCornerRadiusDp.dp)
+    val density = LocalDensity.current
+    val clipPx = with(density) { theme.keyClipSizeDp.dp.toPx() }
+    val shape = remember(theme.keyShape, theme.keyCornerRadiusDp, clipPx) {
+        themeKeyShape(theme, clipPx)
+    }
+    val accentLabels = remember(theme.accentKeyLabels) {
+        theme.accentKeyLabels.map { it.lowercase() }.toSet()
+    }
+    val isAccentKey = key.type == KeyType.CHARACTER &&
+        key.primaryLabel.lowercase() in accentLabels
 
     val baseBgColor = when (key.type) {
-        KeyType.ACTION -> Color(theme.keyActionColor)
+        KeyType.ACTION -> if (theme.actionKeyColor != 0L) {
+            Color(theme.actionKeyColor)
+        } else {
+            Color(theme.keyActionColor)
+        }
         KeyType.SHIFT -> if (modifierState.isShifted || modifierState.isCapsLock) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         KeyType.CTRL -> if (modifierState.isCtrlActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         KeyType.FN -> if (modifierState.isFnActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
-        else -> Color(theme.keyBackgroundColor)
+        else -> if (isAccentKey) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
     }
 
     val keyBgColor = if (isGesturePressed && key.type == KeyType.CHARACTER) {
@@ -94,11 +110,17 @@ fun KeyView(
     }
 
     val textColor = when (key.type) {
-        KeyType.ACTION -> if (theme.isDark) Color(0xFF1E293B) else Color.White
+        KeyType.ACTION -> if (theme.actionKeyColor != 0L) {
+            if (theme.accentKeyTextColor != 0L) Color(theme.accentKeyTextColor) else Color.White
+        } else if (theme.isDark) Color(0xFF1E293B) else Color.White
         KeyType.SHIFT -> if (modifierState.isShifted || modifierState.isCapsLock) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.CTRL -> if (modifierState.isCtrlActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.FN -> if (modifierState.isFnActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
-        else -> Color(theme.keyTextColor)
+        else -> if (isAccentKey && theme.accentKeyTextColor != 0L) {
+            Color(theme.accentKeyTextColor)
+        } else {
+            Color(theme.keyTextColor)
+        }
     }
 
     // --- Tema bergambar: semua keputusan dari data tema, bukan id tema ---
@@ -120,9 +142,10 @@ fun KeyView(
     val keyBrush: Brush? = when {
         key.type == KeyType.SPACE ->
             gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
-        key.type == KeyType.CHARACTER ->
+        key.type == KeyType.CHARACTER && !isAccentKey ->
             gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
-        isFunctionKey && !modifierActive ->
+        isFunctionKey && !modifierActive &&
+            !(key.type == KeyType.ACTION && theme.actionKeyColor != 0L) ->
             gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
         else -> null
     }
@@ -251,7 +274,10 @@ fun KeyView(
             contentAlignment = Alignment.Center
         ) {
             // Umpan balik tekan untuk tombol bergradasi (tema warna lama memakai alpha di atas)
-            if (keyBrush != null && isGesturePressed && key.type == KeyType.CHARACTER) {
+            if (isGesturePressed &&
+                ((keyBrush != null && key.type == KeyType.CHARACTER) ||
+                    (key.type == KeyType.ACTION && theme.actionKeyColor != 0L))
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -277,7 +303,11 @@ fun KeyView(
             if (keyIconRes == null && keyIconBitmap == null && !key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
                 Text(
                     text = key.secondaryLabel,
-                    color = Color(theme.keySecondaryTextColor).copy(alpha = 0.7f),
+                    color = if (isAccentKey && theme.accentKeyTextColor != 0L) {
+                        Color(theme.accentKeyTextColor).copy(alpha = 0.65f)
+                    } else {
+                        Color(theme.keySecondaryTextColor).copy(alpha = 0.7f)
+                    },
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Normal,
                     modifier = Modifier
@@ -526,6 +556,26 @@ private fun FloatingKeyBubble(
                 color = textColor
             )
         }
+    }
+}
+
+/**
+ * Bentuk tombol dari data tema: "clipped" memotong sudut kanan-atas dan
+ * kiri-bawah miring (gaya mecha), selain itu rounded seperti semula.
+ */
+internal fun themeKeyShape(theme: SboardTheme, clipPx: Float): Shape {
+    if (theme.keyShape != "clipped" || clipPx <= 0f) {
+        return RoundedCornerShape(theme.keyCornerRadiusDp.dp)
+    }
+    return GenericShape { size, _ ->
+        val c = clipPx.coerceAtMost(minOf(size.width, size.height) / 2f)
+        moveTo(c, 0f)
+        lineTo(size.width, 0f)
+        lineTo(size.width, size.height - c)
+        lineTo(size.width - c, size.height)
+        lineTo(0f, size.height)
+        lineTo(0f, c)
+        close()
     }
 }
 

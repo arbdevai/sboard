@@ -30,7 +30,27 @@ data class SboardTheme(
     val spaceGradientTopColor: Long = 0,
     val spaceGradientBottomColor: Long = 0,
     // Awan putih sederhana digambar di tombol spasi (pasangan gradasi spasi).
-    val spaceClouds: Boolean = false
+    val spaceClouds: Boolean = false,
+    // --- Efek bentuk/aksen tema (v1.0.53, semua default = perilaku lama) ---
+    // Bentuk tombol: "rounded" (radius keyCornerRadiusDp) atau "clipped"
+    // (sudut kanan-atas + kiri-bawah terpotong miring sebesar keyClipSizeDp).
+    val keyShape: String = "rounded",
+    val keyClipSizeDp: Int = 0,
+    // Label tombol huruf yang dicat warna aksen penuh (mis. WASD gaming).
+    // Dicocokkan tanpa peduli besar/kecil huruf. Kosong = tidak ada.
+    val accentKeyLabels: List<String> = emptyList(),
+    // Warna teks tombol aksen; 0 = pakai keyTextColor.
+    val accentKeyTextColor: Long = 0,
+    // Warna khusus tombol enter/action; 0 = pakai keyActionColor lama.
+    val actionKeyColor: Long = 0,
+    // Garis dekoratif tepi atas keyboard: "" = tidak ada, "hazard" =
+    // garis miring dua warna bergantian setinggi topStripeHeightDp.
+    val topStripeStyle: String = "",
+    val topStripeColor: Long = 0,
+    val topStripeAltColor: Long = 0,
+    val topStripeHeightDp: Int = 0,
+    // Saran kata tengah dicat warna aksen.
+    val highlightMiddleSuggestion: Boolean = false
 ) {
     companion object {
         val OledBlack = SboardTheme(
@@ -113,6 +133,33 @@ data class SboardTheme(
             spaceClouds = true
         )
 
-        val AvailableThemes = listOf(OledBlack, MaterialLight, Cuaca3D)
+        val CyberMecha = SboardTheme(
+            id = "cyber_mecha",
+            name = "Cyber Mecha",
+            backgroundColor = 0xFF14161C,
+            surfaceColor = 0xFF1A1E28,
+            keyBackgroundColor = 0xFF232833,
+            keyActionColor = 0xFF1A1E28,
+            keyTextColor = 0xFFE8EEF7,
+            keySecondaryTextColor = 0xFF7E8CA3,
+            accentColor = 0xFFFF7A1A,
+            keyCornerRadiusDp = 0,
+            keyElevationDp = 1,
+            isDark = true,
+            actionGradientTopColor = 0xFF1A1E28,
+            actionGradientBottomColor = 0xFF1A1E28,
+            keyShape = "clipped",
+            keyClipSizeDp = 7,
+            accentKeyLabels = listOf("w", "a", "s", "d"),
+            accentKeyTextColor = 0xFF161006,
+            actionKeyColor = 0xFFFF7A1A,
+            topStripeStyle = "hazard",
+            topStripeColor = 0xFFFF7A1A,
+            topStripeAltColor = 0xFF14161C,
+            topStripeHeightDp = 5,
+            highlightMiddleSuggestion = true
+        )
+
+        val AvailableThemes = listOf(OledBlack, MaterialLight, Cuaca3D, CyberMecha)
     }
 }

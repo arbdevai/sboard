@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +100,7 @@ import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
 import com.sahalos.sboard.ui.keyboard.gradientBrush
 import com.sahalos.sboard.ui.keyboard.themeAssetRes
+import com.sahalos.sboard.ui.keyboard.themeKeyShape
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1619,13 +1621,25 @@ private fun ThemePreviewCard(
                 // Key surface sample (ikon tema bergambar bila ada)
                 val previewIconRes = theme.keyIconMap["q"]?.let { themeAssetRes(it) }
                 val previewBrush = gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
+                val previewDensity = LocalDensity.current
+                val previewShape = if (theme.keyShape == "clipped") {
+                    themeKeyShape(theme, with(previewDensity) { 4.dp.toPx() })
+                } else {
+                    RoundedCornerShape(6.dp)
+                }
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(previewShape)
                         .then(
                             if (previewBrush != null) Modifier.background(previewBrush)
-                            else Modifier.background(Color(theme.keyBackgroundColor))
+                            else Modifier.background(
+                            if ("a" in theme.accentKeyLabels.map { it.lowercase() }) {
+                                Color(theme.accentColor)
+                            } else {
+                                Color(theme.keyBackgroundColor)
+                            }
+                        )
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1645,7 +1659,13 @@ private fun ThemePreviewCard(
                         Text(
                             text = "A",
                             fontSize = 11.sp,
-                            color = Color(theme.keyTextColor),
+                            color = if ("a" in theme.accentKeyLabels.map { it.lowercase() } &&
+                                theme.accentKeyTextColor != 0L
+                            ) {
+                                Color(theme.accentKeyTextColor)
+                            } else {
+                                Color(theme.keyTextColor)
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }

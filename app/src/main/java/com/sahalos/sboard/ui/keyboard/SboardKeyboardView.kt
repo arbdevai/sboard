@@ -1,5 +1,6 @@
 package com.sahalos.sboard.ui.keyboard
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -143,6 +145,33 @@ fun SboardKeyboardView(
                 else Modifier.background(Color(theme.backgroundColor))
             )
     ) {
+        // Garis hazard tepi atas dari data tema (statis, tanpa biaya per ketikan)
+        if (theme.topStripeStyle == "hazard" && theme.topStripeColor != 0L &&
+            theme.topStripeAltColor != 0L && theme.topStripeHeightDp > 0
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(theme.topStripeHeightDp.dp)
+            ) {
+                drawRect(Color(theme.topStripeAltColor))
+                val segment = 12.dp.toPx()
+                val h = size.height
+                var x = -segment
+                while (x < size.width + segment) {
+                    val stripe = Path().apply {
+                        moveTo(x, h)
+                        lineTo(x + segment, h)
+                        lineTo(x + segment + h, 0f)
+                        lineTo(x + h, 0f)
+                        close()
+                    }
+                    drawPath(stripe, Color(theme.topStripeColor))
+                    x += segment * 2f
+                }
+            }
+        }
+
         // Suggestions & Quick Action Strip (CTRL, SHIFT, FN on Left; Endpoint Boundary Switcher / Suggestions Center; Tools on Right)
         val shouldShowSuggestionsBar = showSuggestionsBar && !isNumpadActive && !isPhonepadActive
         if (shouldShowSuggestionsBar) {

@@ -239,19 +239,22 @@ fun SuggestionsBar(
                     fontWeight = FontWeight.Medium
                 )
             } else {
-                suggestions.take(3).forEach { word ->
+                val shownSuggestions = suggestions.take(3)
+                shownSuggestions.forEachIndexed { index, word ->
                     val isDomainOrShortcut = word.startsWith("@") || word.contains("@") || word.startsWith(".") || word.length > 12
+                    val isMiddleHighlighted = theme.highlightMiddleSuggestion &&
+                        index == shownSuggestions.size / 2
                     Box(
                         modifier = Modifier
                             .fillMaxHeight(0.85f)
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                if (isDomainOrShortcut) accentColor.copy(alpha = 0.18f)
+                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.18f)
                                 else Color(theme.keyBackgroundColor)
                             )
                             .border(
                                 1.dp,
-                                if (isDomainOrShortcut) accentColor.copy(alpha = 0.55f)
+                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.55f)
                                 else textColor.copy(alpha = 0.18f),
                                 RoundedCornerShape(8.dp)
                             )
@@ -261,9 +264,9 @@ fun SuggestionsBar(
                     ) {
                         Text(
                             text = word,
-                            color = if (isDomainOrShortcut) accentColor else textColor,
+                            color = if (isDomainOrShortcut || isMiddleHighlighted) accentColor else textColor,
                             fontSize = if (word.length > 10) 11.sp else 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = if (isMiddleHighlighted) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

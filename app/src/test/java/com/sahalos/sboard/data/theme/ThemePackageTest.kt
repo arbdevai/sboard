@@ -49,10 +49,60 @@ class ThemePackageTest {
     }
 
     @Test
+    fun roundTrip_cyberMechaPreservesShapeAccentAndStripe() {
+        val theme = SboardTheme.CyberMecha
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(theme = theme, author = "Sboard", icons = emptyMap())
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertEquals("clipped", decoded.manifest.theme.keyShape)
+        assertEquals(7, decoded.manifest.theme.keyClipSizeDp)
+        assertEquals(listOf("w", "a", "s", "d"), decoded.manifest.theme.accentKeyLabels)
+        assertEquals("hazard", decoded.manifest.theme.topStripeStyle)
+        assertTrue(decoded.manifest.theme.highlightMiddleSuggestion)
+        assertTrue(decoded.icons.isEmpty())
+    }
+
+    @Test
+    fun decode_oldThemeWithoutNewFieldsUsesOldDefaults() {
+        // Berkas formatVersion 1 dari sebelum v1.0.53: tanpa field bentuk/aksen/stripe.
+        val decoded = ThemePackageCodec.decode(
+            zipOf("theme.json" to manifestJson().toByteArray(Charsets.UTF_8))
+        )
+        val theme = decoded.manifest.theme
+        assertEquals("rounded", theme.keyShape)
+        assertEquals(0, theme.keyClipSizeDp)
+        assertTrue(theme.accentKeyLabels.isEmpty())
+        assertEquals(0L, theme.accentKeyTextColor)
+        assertEquals(0L, theme.actionKeyColor)
+        assertEquals("", theme.topStripeStyle)
+        assertEquals(0, theme.topStripeHeightDp)
+        assertEquals(false, theme.highlightMiddleSuggestion)
+    }
+
+    @Test
+    fun decode_unknownKeyShapeIsRejected() {
+        val json = """
+            {
+              "formatVersion": 1,
+              "author": "",
+              "theme": {"id": "tema_uji", "name": "Tema Uji", "keyShape": "segitiga"}
+            }
+        """.trimIndent()
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.decode(zipOf("theme.json" to json.toByteArray(Charsets.UTF_8)))
+        }
+    }
+
+    @Test
     fun suggestedFileName_usesThemeNameAndExtension() {
         assertEquals(
             "Cuaca-3D.sboardtheme",
             ThemePackageCodec.suggestedFileName(SboardTheme.Cuaca3D)
+        )
+        assertEquals(
+            "Cyber-Mecha.sboardtheme",
+            ThemePackageCodec.suggestedFileName(SboardTheme.CyberMecha)
         )
     }
 

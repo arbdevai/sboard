@@ -321,10 +321,32 @@ object ThemePackageCodec {
             theme.backgroundGradientTopColor,
             theme.backgroundGradientBottomColor,
             theme.spaceGradientTopColor,
-            theme.spaceGradientBottomColor
+            theme.spaceGradientBottomColor,
+            theme.accentKeyTextColor,
+            theme.actionKeyColor,
+            theme.topStripeColor,
+            theme.topStripeAltColor
         )
         if (colors.any { it !in 0..0xFFFF_FFFFL }) {
             throw ThemePackageException("Data tema rusak: nilai warna tidak valid.")
+        }
+        if (theme.keyShape !in setOf("rounded", "clipped") ||
+            theme.keyClipSizeDp !in 0..16
+        ) {
+            throw ThemePackageException("Data tema rusak: bentuk tombol tidak dikenal.")
+        }
+        if (theme.topStripeStyle !in setOf("", "hazard") ||
+            theme.topStripeHeightDp !in 0..16
+        ) {
+            throw ThemePackageException("Data tema rusak: garis atas tema tidak dikenal.")
+        }
+        if (theme.accentKeyLabels.size > 64 ||
+            theme.accentKeyLabels.any {
+                it.isEmpty() || it.length > 32 ||
+                    it.any { ch -> ch.isISOControl() || ch == '/' || ch == '\\' }
+            }
+        ) {
+            throw ThemePackageException("Data tema rusak: label tombol aksen tidak valid.")
         }
         if (theme.keyIconMap.size > MAX_KEY_ICON_ENTRIES) {
             throw ThemePackageException("Data tema rusak: pemetaan ikon terlalu banyak.")
