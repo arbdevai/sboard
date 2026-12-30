@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sahalos.sboard.data.KeyboardBackgroundFit
+import com.sahalos.sboard.data.KeyboardBackgroundSettings
 import com.sahalos.sboard.data.theme.InstalledTheme
 import com.sahalos.sboard.data.theme.ThemePackageCodec
 import com.sahalos.sboard.data.theme.ThemeStore
@@ -293,7 +295,11 @@ private val miniRows: List<List<MiniKey>> = listOf(
  * ThemeStore, tidak ada biaya per ketikan.
  */
 @Composable
-private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
+internal fun ThemeMiniPreview(
+    installedTheme: InstalledTheme,
+    customBackgroundBitmap: ImageBitmap? = null,
+    customBackgroundSettings: KeyboardBackgroundSettings? = null
+) {
     val theme = installedTheme.theme
     val context = LocalContext.current
     var iconBitmaps by remember(installedTheme.theme.id, installedTheme.sourceHash) {
@@ -317,6 +323,9 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
         }
     }
 
+    val effectiveCustomBackground = customBackgroundSettings
+        ?.sanitized()
+        ?.takeIf { it.hasImage && customBackgroundBitmap != null }
     val backgroundBrush = gradientBrush(
         theme.backgroundGradientTopColor,
         theme.backgroundGradientBottomColor
@@ -330,13 +339,38 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
                 else Modifier.background(Color(theme.backgroundColor))
             )
     ) {
-        backgroundBitmap?.let { bitmap ->
+        if (effectiveCustomBackground != null && customBackgroundBitmap != null) {
             Image(
-                bitmap = bitmap,
+                bitmap = customBackgroundBitmap,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (
+                    effectiveCustomBackground.fit == KeyboardBackgroundFit.FILL
+                ) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
+                alpha = effectiveCustomBackground.imageAlpha,
                 modifier = Modifier.matchParentSize()
             )
+            if (effectiveCustomBackground.dimAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Color.Black.copy(alpha = effectiveCustomBackground.dimAlpha)
+                        )
+                )
+            }
+        } else {
+            backgroundBitmap?.let { bitmap ->
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
         }
         Column {
             if (theme.topStripeStyle == "hazard" && theme.topStripeColor != 0L &&
@@ -372,7 +406,61 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
                 val stripAssets = theme.suggestionStripIcons.take(10).filter { assetName ->
                     iconBitmaps[assetName] != null || themeAssetRes(assetName) != null
                 }
-                if (stripAssets.isNotEmpty()) {
+                if (effectiveCustomBackground != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(17.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(
+                                Color(theme.surfaceColor).copy(
+                                    alpha = Color(theme.surfaceColor).alpha *
+                                        effectiveCustomBackground.keyAlphaMultiplier
+                                )
+                            )
+                            .padding(horizontal = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "CTRL  SHIFT  FN",
+                            fontSize = 6.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(theme.keyTextColor)
+                        )
+                        if (stripAssets.isEmpty()) {
+                            Text(
+                                text = "Sboard",
+                                fontSize = 7.sp,
+                                color = Color(theme.keyTextColor).copy(alpha = 0.65f)
+                            )
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                stripAssets.take(7).forEach { assetName ->
+                                    ThemeAssetImage(
+                                        bitmap = iconBitmaps[assetName],
+                                        resId = if (iconBitmaps[assetName] == null) {
+                                            themeAssetRes(assetName)
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier.size(11.dp)
+                                            .padding(horizontal = 1.5.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Sboard",
+                            fontSize = 6.sp,
+                            color = Color.Transparent
+                        )
+                    }
+                }
+                if (effectiveCustomBackground == null && stripAssets.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().height(13.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -401,6 +489,8 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
                                 theme = theme,
                                 key = key,
                                 iconBitmaps = iconBitmaps,
+                                keyAlphaMultiplier =
+                                    effectiveCustomBackground?.keyAlphaMultiplier ?: 1f,
                                 modifier = Modifier.weight(key.weight)
                             )
                         }
@@ -416,6 +506,7 @@ private fun MiniKeyView(
     theme: SboardTheme,
     key: MiniKey,
     iconBitmaps: Map<String, ImageBitmap>,
+    keyAlphaMultiplier: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -466,17 +557,33 @@ private fun MiniKeyView(
     }
     val brush: Brush? = when {
         perKeyGradient != null && perKeyGradient.size >= 2 ->
-            Brush.horizontalGradient(perKeyGradient.map { Color(it) })
+            Brush.horizontalGradient(perKeyGradient.map { color ->
+                Color(color).copy(alpha = Color(color).alpha * keyAlphaMultiplier)
+            })
         key.kind == MiniKeyKind.ENTER && theme.enterGradientColors.size >= 2 ->
-            Brush.horizontalGradient(theme.enterGradientColors.map { Color(it) })
+            Brush.horizontalGradient(theme.enterGradientColors.map { color ->
+                Color(color).copy(alpha = Color(color).alpha * keyAlphaMultiplier)
+            })
         key.kind == MiniKeyKind.SPACE ->
-            gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
+            gradientBrush(
+                theme.spaceGradientTopColor,
+                theme.spaceGradientBottomColor,
+                keyAlphaMultiplier
+            )
         key.kind == MiniKeyKind.LETTER && !isAccentKey && perKeyColor == null ->
-            gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
+            gradientBrush(
+                theme.keyGradientTopColor,
+                theme.keyGradientBottomColor,
+                keyAlphaMultiplier
+            )
         (key.kind == MiniKeyKind.FUNCTION && perKeyColor == null) ||
             (key.kind == MiniKeyKind.ENTER && perKeyColor == null &&
                 theme.actionKeyColor == 0L) ->
-            gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
+            gradientBrush(
+                theme.actionGradientTopColor,
+                theme.actionGradientBottomColor,
+                keyAlphaMultiplier
+            )
         else -> null
     }
     val textColor = when {
@@ -490,6 +597,9 @@ private fun MiniKeyView(
         brush != null && key.kind == MiniKeyKind.FUNCTION -> Color.White
         else -> Color(theme.keyTextColor)
     }
+    val effectiveBaseColor = baseColor.copy(
+        alpha = baseColor.alpha * keyAlphaMultiplier
+    )
     val fontWeight = when (theme.keyTextStyle) {
         "bold", "bold_italic" -> FontWeight.Bold
         else -> FontWeight.SemiBold
@@ -516,8 +626,12 @@ private fun MiniKeyView(
                     Modifier.shadow(
                         elevation = (theme.keyGlowStrengthDp / 2f).dp.coerceIn(1.dp, 6.dp),
                         shape = shape,
-                        ambientColor = Color(theme.keyGlowColor),
-                        spotColor = Color(theme.keyGlowColor)
+                        ambientColor = Color(theme.keyGlowColor).copy(
+                            alpha = Color(theme.keyGlowColor).alpha * keyAlphaMultiplier
+                        ),
+                        spotColor = Color(theme.keyGlowColor).copy(
+                            alpha = Color(theme.keyGlowColor).alpha * keyAlphaMultiplier
+                        )
                     )
                 } else {
                     Modifier
@@ -526,7 +640,7 @@ private fun MiniKeyView(
             .clip(shape)
             .then(
                 if (brush != null) Modifier.background(brush)
-                else Modifier.background(baseColor)
+                else Modifier.background(effectiveBaseColor)
             )
             .then(
                 when {
@@ -534,13 +648,19 @@ private fun MiniKeyView(
                     theme.keyBorderGradientColors.size >= 2 -> Modifier.border(
                         width = theme.keyBorderWidthDp.dp.coerceAtMost(2.dp),
                         brush = Brush.horizontalGradient(
-                            theme.keyBorderGradientColors.map { Color(it) }
+                            theme.keyBorderGradientColors.map { color ->
+                                Color(color).copy(
+                                    alpha = Color(color).alpha * keyAlphaMultiplier
+                                )
+                            }
                         ),
                         shape = shape
                     )
                     theme.keyBorderColor != 0L -> Modifier.border(
                         width = theme.keyBorderWidthDp.dp.coerceAtMost(2.dp),
-                        color = Color(theme.keyBorderColor),
+                        color = Color(theme.keyBorderColor).copy(
+                            alpha = Color(theme.keyBorderColor).alpha * keyAlphaMultiplier
+                        ),
                         shape = shape
                     )
                     else -> Modifier
@@ -602,3 +722,4 @@ private fun MiniKeyView(
         }
     }
 }
+

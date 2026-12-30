@@ -37,6 +37,23 @@ class SboardPreferences(private val context: Context) {
         val KEY_RECENT_EMOJIS = stringPreferencesKey("recent_emojis")
         val KEY_ENABLE_NUMBER_ROW = booleanPreferencesKey("enable_number_row")
         val KEY_SAVED_EMAILS = stringPreferencesKey("saved_emails")
+        // Lapisan latar pribadi (v1.0.59). Berkas gambarnya sendiri ada di
+        // filesDir/keyboard_background; preferensi hanya menyimpan keadaan
+        // + nilai slider, bukan gambarnya.
+        val KEY_KEYBOARD_BACKGROUND_HAS_IMAGE =
+            booleanPreferencesKey("keyboard_background_has_image")
+        val KEY_KEYBOARD_BACKGROUND_VERSION =
+            longPreferencesKey("keyboard_background_version")
+        val KEY_KEYBOARD_BACKGROUND_OPACITY =
+            intPreferencesKey("keyboard_background_opacity_percent")
+        val KEY_KEYBOARD_BACKGROUND_KEY_TRANSPARENCY =
+            intPreferencesKey("keyboard_background_key_transparency_percent")
+        val KEY_KEYBOARD_BACKGROUND_DIM =
+            intPreferencesKey("keyboard_background_dim_percent")
+        val KEY_KEYBOARD_BACKGROUND_FIT =
+            stringPreferencesKey("keyboard_background_fit")
+        val KEY_KEYBOARD_BACKGROUND_CONFIGURED =
+            booleanPreferencesKey("keyboard_background_configured")
     }
 
     val bottomPaddingDp: Flow<Int> = context.dataStore.data.map { prefs ->
@@ -112,6 +129,37 @@ class SboardPreferences(private val context: Context) {
         val raw = prefs[KEY_SAVED_EMAILS] ?: backupPrefs.getString("saved_emails", "") ?: ""
         if (raw.isEmpty()) emptyList() else raw.split("\u0001")
     }
+
+    val keyboardBackground: Flow<KeyboardBackgroundSettings> =
+        context.dataStore.data.map { prefs ->
+            KeyboardBackgroundSettings(
+                hasImage = prefs[KEY_KEYBOARD_BACKGROUND_HAS_IMAGE]
+                    ?: backupPrefs.getBoolean("keyboard_background_has_image", false),
+                imageVersion = prefs[KEY_KEYBOARD_BACKGROUND_VERSION]
+                    ?: backupPrefs.getLong("keyboard_background_version", 0L),
+                imageOpacityPercent = prefs[KEY_KEYBOARD_BACKGROUND_OPACITY]
+                    ?: backupPrefs.getInt(
+                        "keyboard_background_opacity_percent",
+                        KeyboardBackgroundSettings.DEFAULT_IMAGE_OPACITY_PERCENT
+                    ),
+                keyTransparencyPercent = prefs[KEY_KEYBOARD_BACKGROUND_KEY_TRANSPARENCY]
+                    ?: backupPrefs.getInt(
+                        "keyboard_background_key_transparency_percent",
+                        KeyboardBackgroundSettings.DEFAULT_KEY_TRANSPARENCY_PERCENT
+                    ),
+                dimPercent = prefs[KEY_KEYBOARD_BACKGROUND_DIM]
+                    ?: backupPrefs.getInt(
+                        "keyboard_background_dim_percent",
+                        KeyboardBackgroundSettings.DEFAULT_DIM_PERCENT
+                    ),
+                fit = KeyboardBackgroundFit.fromStorage(
+                    prefs[KEY_KEYBOARD_BACKGROUND_FIT]
+                        ?: backupPrefs.getString("keyboard_background_fit", null)
+                ),
+                configured = prefs[KEY_KEYBOARD_BACKGROUND_CONFIGURED]
+                    ?: backupPrefs.getBoolean("keyboard_background_configured", false)
+            ).sanitized()
+        }
 
     suspend fun setBottomPaddingDp(dp: Int) {
         backupPrefs.edit().putInt("bottom_padding_dp", dp).apply()
@@ -203,6 +251,96 @@ class SboardPreferences(private val context: Context) {
             val joined = current.take(8).joinToString("\u0001")
             backupPrefs.edit().putString("saved_emails", joined).apply()
             prefs[KEY_SAVED_EMAILS] = joined
+        }
+    }
+
+    /** Simpan nilai slider/fit latar; perubahan pengguna menandai configured. */
+    suspend fun setKeyboardBackgroundControls(
+        imageOpacityPercent: Int,
+        keyTransparencyPercent: Int,
+        dimPercent: Int,
+        fit: KeyboardBackgroundFit
+    ) {
+        val safe = KeyboardBackgroundSettings(
+            imageOpacityPercent = imageOpacityPercent,
+            keyTransparencyPercent = keyTransparencyPercent,
+            dimPercent = dimPercent,
+            fit = fit
+        ).sanitized()
+        backupPrefs.edit()
+            .putInt("keyboard_background_opacity_percent", safe.imageOpacityPercent)
+            .putInt(
+                "keyboard_background_key_transparency_percent",
+                safe.keyTransparencyPercent
+            )
+            .putInt("keyboard_background_dim_percent", safe.dimPercent)
+            .putString("keyboard_background_fit", safe.fit.storageValue)
+            .putBoolean("keyboard_background_configured", true)
+            .apply()
+        context.dataStore.edit { prefs ->
+            prefs[KEY_KEYBOARD_BACKGROUND_OPACITY] = safe.imageOpacityPercent
+            prefs[KEY_KEYBOARD_BACKGROUND_KEY_TRANSPARENCY] =
+                safe.keyTransparencyPercent
+            prefs[KEY_KEYBOARD_BACKGROUND_DIM] = safe.dimPercent
+            prefs[KEY_KEYBOARD_BACKGROUND_FIT] = safe.fit.storageValue
+            prefs[KEY_KEYBOARD_BACKGROUND_CONFIGURED] = true
+        }
+    }
+
+    /**
+     * Tandai gambar baru terpasang. Pemasangan pertama yang belum pernah
+     * dikonfigurasi memakai default mockup (90/45/20, penuhi layar);
+     * penggantian gambar mempertahankan nilai yang sudah dipilih.
+     */
+    suspend fun setKeyboardBackgroundInstalled(imageVersion: Long, resetToDefaults: Boolean) {
+        val editor = backupPrefs.edit()
+            .putBoolean("keyboard_background_has_image", true)
+            .putLong("keyboard_background_version", imageVersion)
+        if (resetToDefaults) {
+            editor
+                .putInt(
+                    "keyboard_background_opacity_percent",
+                    KeyboardBackgroundSettings.DEFAULT_IMAGE_OPACITY_PERCENT
+                )
+                .putInt(
+                    "keyboard_background_key_transparency_percent",
+                    KeyboardBackgroundSettings.DEFAULT_KEY_TRANSPARENCY_PERCENT
+                )
+                .putInt(
+                    "keyboard_background_dim_percent",
+                    KeyboardBackgroundSettings.DEFAULT_DIM_PERCENT
+                )
+                .putString(
+                    "keyboard_background_fit",
+                    KeyboardBackgroundFit.FILL.storageValue
+                )
+        }
+        editor.apply()
+        context.dataStore.edit { prefs ->
+            prefs[KEY_KEYBOARD_BACKGROUND_HAS_IMAGE] = true
+            prefs[KEY_KEYBOARD_BACKGROUND_VERSION] = imageVersion
+            if (resetToDefaults) {
+                prefs[KEY_KEYBOARD_BACKGROUND_OPACITY] =
+                    KeyboardBackgroundSettings.DEFAULT_IMAGE_OPACITY_PERCENT
+                prefs[KEY_KEYBOARD_BACKGROUND_KEY_TRANSPARENCY] =
+                    KeyboardBackgroundSettings.DEFAULT_KEY_TRANSPARENCY_PERCENT
+                prefs[KEY_KEYBOARD_BACKGROUND_DIM] =
+                    KeyboardBackgroundSettings.DEFAULT_DIM_PERCENT
+                prefs[KEY_KEYBOARD_BACKGROUND_FIT] =
+                    KeyboardBackgroundFit.FILL.storageValue
+            }
+        }
+    }
+
+    /** Hapus keadaan gambar; nilai slider dipertahankan untuk gambar berikutnya. */
+    suspend fun setKeyboardBackgroundRemoved(imageVersion: Long) {
+        backupPrefs.edit()
+            .putBoolean("keyboard_background_has_image", false)
+            .putLong("keyboard_background_version", imageVersion)
+            .apply()
+        context.dataStore.edit { prefs ->
+            prefs[KEY_KEYBOARD_BACKGROUND_HAS_IMAGE] = false
+            prefs[KEY_KEYBOARD_BACKGROUND_VERSION] = imageVersion
         }
     }
 }

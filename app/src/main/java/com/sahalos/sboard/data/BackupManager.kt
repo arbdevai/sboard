@@ -54,7 +54,14 @@ data class BackupSettings(
     val keyPopupPreview: Boolean = true,
     val spacebarCursorGlide: Boolean = true,
     val clipboardHistory: Boolean = true,
-    val enableNumberRow: Boolean = true
+    val enableNumberRow: Boolean = true,
+    // Nilai kontrol latar pribadi ikut cadangan; berkas gambarnya tidak,
+    // supaya JSON tetap kecil dan foto pengguna tidak ikut tersebar.
+    // Null = cadangan lama sebelum fitur ini, jangan ubah nilai sekarang.
+    val keyboardBackgroundOpacityPercent: Int? = null,
+    val keyboardBackgroundKeyTransparencyPercent: Int? = null,
+    val keyboardBackgroundDimPercent: Int? = null,
+    val keyboardBackgroundFit: String? = null
 )
 
 @Serializable
@@ -100,6 +107,7 @@ object BackupManager {
         preferences: SboardPreferences,
         clipboardManager: SboardClipboardManager
     ): String = withContext(Dispatchers.IO) {
+        val keyboardBackground = preferences.keyboardBackground.first()
         val settings = BackupSettings(
             keyboardHeightRatio = preferences.keyboardHeightRatio.first(),
             keyboardHeightRatioLandscape = preferences.keyboardHeightRatioLandscape.first(),
@@ -113,7 +121,15 @@ object BackupManager {
             keyPopupPreview = preferences.enableKeyPopupPreview.first(),
             spacebarCursorGlide = preferences.enableSpacebarCursorGlide.first(),
             clipboardHistory = preferences.enableClipboardHistory.first(),
-            enableNumberRow = preferences.enableNumberRow.first()
+            enableNumberRow = preferences.enableNumberRow.first(),
+            keyboardBackgroundOpacityPercent =
+                keyboardBackground.imageOpacityPercent,
+            keyboardBackgroundKeyTransparencyPercent =
+                keyboardBackground.keyTransparencyPercent,
+            keyboardBackgroundDimPercent =
+                keyboardBackground.dimPercent,
+            keyboardBackgroundFit =
+                keyboardBackground.fit.storageValue
         )
         val words = PassiveSuggestionEngine.getAllWords()
             .map { BackupWord(it.word, it.frequency, it.lastUsed) }
@@ -164,6 +180,18 @@ object BackupManager {
         preferences.setEnableSpacebarCursorGlide(s.spacebarCursorGlide)
         preferences.setEnableClipboardHistory(s.clipboardHistory)
         preferences.setEnableNumberRow(s.enableNumberRow)
+        if (s.keyboardBackgroundOpacityPercent != null &&
+            s.keyboardBackgroundKeyTransparencyPercent != null &&
+            s.keyboardBackgroundDimPercent != null &&
+            s.keyboardBackgroundFit != null
+        ) {
+            preferences.setKeyboardBackgroundControls(
+                imageOpacityPercent = s.keyboardBackgroundOpacityPercent,
+                keyTransparencyPercent = s.keyboardBackgroundKeyTransparencyPercent,
+                dimPercent = s.keyboardBackgroundDimPercent,
+                fit = KeyboardBackgroundFit.fromStorage(s.keyboardBackgroundFit)
+            )
+        }
 
         var wordCount = 0
         for (w in backup.words) {

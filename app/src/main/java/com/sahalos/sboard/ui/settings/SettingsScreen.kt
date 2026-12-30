@@ -86,6 +86,7 @@ import com.sahalos.sboard.data.BackupManager
 import com.sahalos.sboard.data.CrashEntry
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.CustomShortcut
+import com.sahalos.sboard.data.KeyboardBackgroundSettings
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
 import com.sahalos.sboard.data.theme.DecodedThemePackage
@@ -134,6 +135,9 @@ fun SettingsScreen(
     val enableSpacebarCursorGlide by preferences.enableSpacebarCursorGlide.collectAsStateWithLifecycle(initialValue = true)
     val enableClipboardHistory by preferences.enableClipboardHistory.collectAsStateWithLifecycle(initialValue = true)
     val enableNumberRow by preferences.enableNumberRow.collectAsStateWithLifecycle(initialValue = true)
+    val keyboardBackground by preferences.keyboardBackground.collectAsStateWithLifecycle(
+        initialValue = KeyboardBackgroundSettings()
+    )
 
     // Custom Text Expansion Shortcuts
     var shortcutsList by remember { mutableStateOf<List<CustomShortcut>>(emptyList()) }
@@ -155,6 +159,7 @@ fun SettingsScreen(
     var pendingDeleteTheme by remember { mutableStateOf<InstalledTheme?>(null) }
     var showThemePage by rememberSaveable { mutableStateOf(false) }
     var showThemeGallery by rememberSaveable { mutableStateOf(false) }
+    var showBackgroundPage by rememberSaveable { mutableStateOf(false) }
     // Import yang berasal dari galeri in-app: sesudah terpasang,
     // kembali ke halaman Tema supaya tema baru terlihat di grid.
     var pendingImportFromGallery by remember { mutableStateOf(false) }
@@ -315,7 +320,10 @@ fun SettingsScreen(
     }
 
     // Tombol kembali sistem: dari halaman kategori kembali ke daftar.
-    BackHandler(enabled = selectedCategory != null && !showThemePage && !showThemeGallery) {
+    BackHandler(
+        enabled = selectedCategory != null && !showThemePage &&
+            !showThemeGallery && !showBackgroundPage
+    ) {
         selectedCategoryId = null
     }
     // Dari halaman Tema kembali ke Tampilan & Tata Letak.
@@ -327,6 +335,10 @@ fun SettingsScreen(
     // dan tidak ada tema setengah terpasang.
     BackHandler(enabled = showThemeGallery) {
         showThemeGallery = false
+    }
+    // Dari halaman Latar Keyboard kembali ke Tampilan & Tata Letak.
+    BackHandler(enabled = showBackgroundPage) {
+        showBackgroundPage = false
     }
 
     // IME Dynamic Status on Lifecycle ON_RESUME
@@ -367,6 +379,8 @@ fun SettingsScreen(
                         Text(
                             text = if (showThemeGallery) {
                                 "Galeri Tema"
+                            } else if (showBackgroundPage) {
+                                "Latar Keyboard"
                             } else if (showThemePage) {
                                 "Tema Keyboard"
                             } else {
@@ -378,6 +392,8 @@ fun SettingsScreen(
                         Text(
                             text = if (showThemeGallery) {
                                 "Unduh dan pasang tema"
+                            } else if (showBackgroundPage) {
+                                "Gambar pribadi untuk semua tema"
                             } else if (showThemePage) {
                                 "Pilih tampilan keyboard"
                             } else if (selectedCategory == null) {
@@ -417,6 +433,20 @@ fun SettingsScreen(
                     pendingThemeImport = decoded
                     pendingImportFromGallery = true
                 },
+                modifier = modifier
+                    .padding(innerPadding)
+                    .imePadding()
+            )
+        } else if (showBackgroundPage) {
+            KeyboardBackgroundPage(
+                preferences = preferences,
+                settings = keyboardBackground,
+                activeInstalledTheme = installedThemes.firstOrNull { it.theme.id == themeId }
+                    ?: InstalledTheme(
+                        theme = SboardTheme.AvailableThemes
+                            .firstOrNull { it.id == themeId } ?: SboardTheme.OledBlack,
+                        isBuiltIn = true
+                    ),
                 modifier = modifier
                     .padding(innerPadding)
                     .imePadding()
@@ -632,6 +662,43 @@ fun SettingsScreen(
                                     "Sedang dipakai: $activeThemeName"
                                 } else {
                                     "Pilih tampilan keyboard"
+                                },
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_next),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Entri Latar Keyboard (v1.0.59): gambar pribadi yang
+                    // menimpa latar tema apa pun, diatur di halamannya sendiri.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showBackgroundPage = true }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Latar Keyboard",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                text = if (keyboardBackground.hasImage) {
+                                    "Gambar terpasang · opacity ${keyboardBackground.imageOpacityPercent}%"
+                                } else {
+                                    "Belum ada gambar · pakai latar tema"
                                 },
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

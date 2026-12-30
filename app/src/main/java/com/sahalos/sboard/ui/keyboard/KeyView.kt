@@ -695,9 +695,17 @@ internal fun themeKeyShape(theme: SboardTheme, clipPx: Float): Shape {
 }
 
 /** Gradasi vertikal dari data tema; null bila tema tidak mendefinisikannya (0). */
-internal fun gradientBrush(topColor: Long, bottomColor: Long): Brush? {
+internal fun gradientBrush(
+    topColor: Long,
+    bottomColor: Long,
+    alphaMultiplier: Float = 1f
+): Brush? {
     if (topColor == 0L || bottomColor == 0L) return null
-    return Brush.verticalGradient(listOf(Color(topColor), Color(bottomColor)))
+    return Brush.verticalGradient(
+        listOf(topColor, bottomColor).map { color ->
+            Color(color).copy(alpha = Color(color).alpha * alphaMultiplier)
+        }
+    )
 }
 
 /**

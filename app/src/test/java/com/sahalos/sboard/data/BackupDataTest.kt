@@ -16,7 +16,11 @@ class BackupDataTest {
                 keyboardHeightRatioLandscape = 0.8f,
                 bottomPaddingDp = 4,
                 bottomPaddingDpLandscape = 2,
-                themeId = "oled_black"
+                themeId = "oled_black",
+                keyboardBackgroundOpacityPercent = 80,
+                keyboardBackgroundKeyTransparencyPercent = 35,
+                keyboardBackgroundDimPercent = 25,
+                keyboardBackgroundFit = "fit"
             ),
             words = listOf(BackupWord("halo", 5, 123L)),
             shortcuts = listOf(BackupShortcut("akunpro", "Akun Pro")),
