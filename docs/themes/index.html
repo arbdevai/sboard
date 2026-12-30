@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Galeri tema Sboard — unduh berkas tema .sboardtheme dan pasang di keyboard Sboard. Tema adalah data, jadi tema baru tidak butuh update APK." />
+    <link rel="icon" href="data:," />
+    <title>Galeri Tema Sboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f1f3f4;
+        --bg-raise: #ffffff;
+        --panel: #ffffff;
+        --ink: #202124;
+        --ink-soft: #454b54;
+        --ink-faint: #5f6368;
+        --line: #d9dce1;
+        --accent: #1a73e8;
+        --accent-strong: #1557b0;
+        --accent-ink: #ffffff;
+        --accent-soft: #e8f0fe;
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --bg-raise: #121212;
+          --panel: #121212;
+          --ink: #f2f3f5;
+          --ink-soft: #b7bcc4;
+          --ink-faint: #9ca3af;
+          --line: #262626;
+          --accent: #60a5fa;
+          --accent-strong: #8ab4f8;
+          --accent-ink: #0b1220;
+          --accent-soft: #16233a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Manrope", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1, h2, h3 { font-family: "Archivo", "Manrope", sans-serif; line-height: 1.12; margin: 0; }
+      p { margin: 0; }
+      a { color: var(--accent-strong); }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+      .mono { font-family: "IBM Plex Mono", monospace; }
+
+      .topbar {
+        position: sticky; top: 0; z-index: 40;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar-in { display: flex; align-items: center; gap: 18px; min-height: 58px; }
+      .brand { display: flex; align-items: center; gap: 10px; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+      .brand-mark {
+        width: 30px; height: 30px; border-radius: 8px; flex: none;
+        background: var(--accent); color: var(--accent-ink);
+        display: grid; place-items: center;
+        font-family: "Archivo", sans-serif; font-weight: 900; font-size: 17px;
+        box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 55%, #000);
+      }
+      .topnav { margin-left: auto; display: flex; gap: 4px; }
+      .topnav a {
+        color: var(--ink-soft); text-decoration: none; font-weight: 600; font-size: 14.5px;
+        padding: 9px 12px; border-radius: 9px; min-height: 36px; display: inline-flex; align-items: center;
+      }
+      .topnav a:hover { color: var(--ink); background: var(--bg-raise); }
+
+      .hero { padding: 44px 0 8px; }
+      .kicker {
+        font-size: 13px; font-weight: 700; letter-spacing: 0.09em;
+        text-transform: uppercase; color: var(--accent-strong); margin-bottom: 8px;
+      }
+      .hero h1 { font-size: clamp(32px, 5.4vw, 46px); font-weight: 900; letter-spacing: -0.025em; margin-bottom: 12px; }
+      .hero .lede { font-size: 17.5px; color: var(--ink-soft); max-width: 36em; }
+
+      .how {
+        margin-top: 30px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 22px;
+      }
+      .how h2 { font-size: 19px; font-weight: 800; margin-bottom: 12px; }
+      .how ol { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: 15.5px; }
+      .how li + li { margin-top: 7px; }
+      .how b { color: var(--ink); }
+      .how .note { margin-top: 13px; font-size: 14px; color: var(--ink-faint); }
+
+      .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 26px; }
+      @media (max-width: 680px) { .themes { grid-template-columns: 1fr; } }
+      .theme-card {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 16px;
+        display: flex; flex-direction: column;
+      }
+      .theme-card img {
+        width: 100%; height: auto; display: block;
+        border-radius: 10px; border: 1px solid var(--line);
+      }
+      .theme-card h3 { font-size: 19px; font-weight: 800; margin: 15px 0 5px; }
+      .theme-card p { font-size: 15px; color: var(--ink-soft); }
+      .theme-meta {
+        display: flex; flex-wrap: wrap; gap: 7px 16px;
+        margin: 13px 0 16px; font-size: 13.5px; color: var(--ink-faint);
+      }
+      .theme-meta .mono { font-size: 13px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+        min-height: 48px; padding: 12px 22px; border-radius: 12px;
+        font-weight: 700; font-size: 16px; text-decoration: none;
+        border: 1px solid transparent; margin-top: auto;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+      .btn-primary:hover { background: var(--accent-strong); }
+      .btn svg { width: 19px; height: 19px; flex: none; }
+
+      footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 26px 0 40px; }
+      .foot { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; color: var(--ink-faint); font-size: 14.5px; }
+      .foot a { color: var(--ink-soft); font-weight: 600; text-decoration: none; padding: 6px 2px; display: inline-block; min-height: 32px; }
+      .foot a:hover { color: var(--accent-strong); }
+      .foot .sp { margin-left: auto; }
+      @media (max-width: 640px) { .foot .sp { margin-left: 0; } }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <a class="brand" href="../"><span class="brand-mark">S</span>Sboard</a>
+        <nav class="topnav">
+          <a href="../">Beranda</a>
+          <a href="https://github.com/arbdevai/sboard" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div class="wrap">
+          <p class="kicker">Galeri Tema</p>
+          <h1>Tema keyboard Sboard</h1>
+          <p class="lede">Unduh berkas temanya, pasang di Sboard, selesai. Tema Sboard adalah data — tema baru tidak butuh update APK, dan berkasnya kecil, di bawah 1 KB.</p>
+
+          <div class="how">
+            <h2>Cara memasang tema</h2>
+            <ol>
+              <li>Ketuk tombol <b>Unduh tema</b> pada tema yang kamu suka. Berkas <span class="mono">.sboardtheme</span> akan terunduh.</li>
+              <li>Buka berkas itu dari notifikasi unduhan atau aplikasi File, lalu pilih <b>Sboard</b> bila ditanya mau dibuka pakai apa.</li>
+              <li>Ketuk <b>Pasang tema</b>. Tema langsung terpasang dan dipakai.</li>
+            </ol>
+            <p class="note">Kalau berkasnya tidak menawarkan Sboard saat diketuk, buka aplikasi Sboard lalu masuk ke <b>Pengaturan → Tampilan &amp; Tata Letak → Tema Keyboard → Impor tema</b>, dan pilih berkas yang tadi diunduh. Tema yang sudah terpasang bisa diganti, diekspor, atau dihapus dari halaman Tema Keyboard yang sama.</p>
+          </div>
+
+          <div class="themes">
+            <article class="theme-card">
+              <img src="cyber-mecha.png" alt="Pratinjau keyboard tema Cyber Mecha: tombol gelap sudut terpotong, WASD dan enter oranye, garis hazard di tepi atas" loading="lazy" />
+              <h3>Cyber Mecha</h3>
+              <p>Gaya gaming mecha: tombol gunmetal sudut terpotong miring, WASD dan enter oranye menyala, garis hazard di tepi atas keyboard.</p>
+              <div class="theme-meta">
+                <span>Butuh Sboard <b>1.0.53</b> ke atas</span>
+                <span class="mono">Cyber-Mecha.sboardtheme · 571 byte</span>
+              </div>
+              <a class="btn btn-primary" href="Cyber-Mecha.sboardtheme" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+                Unduh tema
+              </a>
+            </article>
+
+            <article class="theme-card">
+              <img src="rgb-neon.png" alt="Pratinjau keyboard tema RGB Neon: tombol hitam garis tepi gradasi pelangi, WASD dan enter gradasi" loading="lazy" />
+              <h3>RGB Neon</h3>
+              <p>Gaya esports RGB: tombol hitam dengan garis tepi gradasi pelangi dan glow, WASD dan enter gradasi penuh.</p>
+              <div class="theme-meta">
+                <span>Butuh Sboard <b>1.0.54</b> ke atas</span>
+                <span class="mono">RGB-Neon.sboardtheme · 715 byte</span>
+              </div>
+              <a class="btn btn-primary" href="RGB-Neon.sboardtheme" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+                Unduh tema
+              </a>
+            </article>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <span><b style="color: var(--ink);">Sboard</b> — keyboard Android ringan oleh arbdevai.</span>
+        <span class="sp">
+          <a href="../">Beranda</a>
+          <a href="https://github.com/arbdevai/sboard" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/arbdevai/sboard/releases" target="_blank" rel="noopener">Releases</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
