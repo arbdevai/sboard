@@ -1863,7 +1863,15 @@
       dari `ui.graphics`, yang benar `foundation.shape`; fix remote
       `bd6ac3d`, CI hijau), Bag.2 berkas tema + pratinjau + test
       berkas galeri (remote `ac68dd8`, CI run 52650485906 success),
-      Bag.3 rilis ini (versionCode modern 10053, legacy 60053).
+      Bag.3 rilis ini (remote `2e0896b`, CI run 52651813260
+      success, versionCode modern 10053, legacy 60053).
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.53 terbit (bukan draft), kedua APK ada, minSdk modern
+      29 / legacy 21, versionCode 10053 / 60053, native-code
+      arm64-v8a + armeabi-v7a + x86_64 (ketiga .so di
+      lib/armeabi-v7a/). Ukuran vs v1.0.52: modern 4.026.451 byte
+      (sama persis), legacy 2.104.152 byte (dari 2.099.751,
+      +4.401).
     - **Verifikasi user (pending):** update ke v1.0.53 -> (1) tema
       Cyber Mecha tampil seperti mockup (clip, WASD oranye, hazard
       stripe, saran tengah oranye); (2) export lalu import lagi
