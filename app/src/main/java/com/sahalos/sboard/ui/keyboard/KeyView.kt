@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -56,6 +57,7 @@ fun KeyView(
     key: KeyModel,
     modifierState: ModifierState,
     theme: SboardTheme,
+    themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
     actionImeLabel: String? = null,
     actionIconRes: Int = R.drawable.ic_enter,
     enableKeyPopup: Boolean = true,
@@ -100,8 +102,14 @@ fun KeyView(
     }
 
     // --- Tema bergambar: semua keputusan dari data tema, bukan id tema ---
-    val keyIconRes = if (key.type == KeyType.CHARACTER) {
-        theme.keyIconMap[key.primaryLabel.lowercase()]?.let { themeAssetRes(it) }
+    val keyIconAsset = if (key.type == KeyType.CHARACTER) {
+        theme.keyIconMap[key.primaryLabel.lowercase()]
+    } else {
+        null
+    }
+    val keyIconBitmap = keyIconAsset?.let { themeIconBitmaps[it] }
+    val keyIconRes = if (keyIconBitmap == null) {
+        keyIconAsset?.let { themeAssetRes(it) }
     } else {
         null
     }
@@ -266,7 +274,7 @@ fun KeyView(
             }
 
             // Secondary label on top-right (e.g. symbols / numbers)
-            if (keyIconRes == null && !key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
+            if (keyIconRes == null && keyIconBitmap == null && !key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
                 Text(
                     text = key.secondaryLabel,
                     color = Color(theme.keySecondaryTextColor).copy(alpha = 0.7f),
@@ -336,18 +344,27 @@ fun KeyView(
                     } else {
                         key.primaryLabel
                     }
-                    if (keyIconRes != null) {
+                    if (keyIconBitmap != null || keyIconRes != null) {
                         // Tema bergambar: ikon di atas, huruf kecil di bawah.
-                        // painterResource meng-cache bitmap hasil decode per resource.
+                        // Ikon bawaan via painterResource; ikon import berupa
+                        // bitmap yang sudah di-decode sekali dan di-cache.
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = keyIconRes),
-                                contentDescription = null,
-                                modifier = Modifier.size(25.dp)
-                            )
+                            if (keyIconBitmap != null) {
+                                Image(
+                                    bitmap = keyIconBitmap,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                            } else if (keyIconRes != null) {
+                                Image(
+                                    painter = painterResource(id = keyIconRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                            }
                             Text(
                                 text = displayText.uppercase(),
                                 color = effectiveTextColor,

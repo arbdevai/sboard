@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
 fun SboardKeyboardView(
     modifierState: ModifierState,
     theme: SboardTheme,
+    themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
     suggestions: List<String>,
     bottomPaddingDp: Int,
     keyboardHeightRatio: Float,
@@ -328,6 +330,7 @@ fun SboardKeyboardView(
                                     key = key,
                                     modifierState = modifierState,
                                     theme = theme,
+                                    themeIconBitmaps = themeIconBitmaps,
                                     actionImeLabel = actionImeLabel,
                                     actionIconRes = actionIconRes,
                                     enableKeyPopup = enableKeyPopup,

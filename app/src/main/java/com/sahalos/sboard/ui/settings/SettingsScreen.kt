@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -89,6 +91,8 @@ import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.CustomShortcut
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
+import com.sahalos.sboard.data.theme.DecodedThemePackage
+import com.sahalos.sboard.data.theme.InstalledTheme
 import com.sahalos.sboard.data.theme.ThemePackageCodec
 import com.sahalos.sboard.data.theme.ThemeStore
 import com.sahalos.sboard.data.UpdateUiState
@@ -107,7 +111,9 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     preferences: SboardPreferences,
     clipboardManager: SboardClipboardManager,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    incomingThemeUri: Uri? = null,
+    onIncomingThemeUriConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -147,9 +153,11 @@ fun SettingsScreen(
 
     // Cadangan & Log (v1.0.35, v1.0.40 bag. 3: log jadi halaman terpadu)
     var backupStatus by remember { mutableStateOf<String?>(null) }
-    var installedThemes by remember { mutableStateOf(ThemeStore.installedThemes(context)) }
+    var installedThemes by remember { mutableStateOf(ThemeStore.builtInThemes()) }
     var themeFileStatus by remember { mutableStateOf<String?>(null) }
     var pendingThemeExportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingThemeImport by remember { mutableStateOf<DecodedThemePackage?>(null) }
+    var showDeleteThemeDialog by remember { mutableStateOf(false) }
     var crashCount by remember { mutableStateOf(0) }
     var crashEntries by remember { mutableStateOf<List<CrashEntry>>(emptyList()) }
 
@@ -157,6 +165,35 @@ fun SettingsScreen(
     // Disimpan sebagai id String supaya rememberSaveable selalu aman.
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedCategory = SettingsCategory.fromId(selectedCategoryId)
+
+    suspend fun refreshInstalledThemes() {
+        installedThemes = withContext(Dispatchers.IO) {
+            ThemeStore.installedThemes(context)
+        }
+    }
+
+    suspend fun prepareThemeImport(uri: Uri) {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    ThemePackageCodec.readPackageBytes(input)
+                } ?: error("Tidak bisa membaca berkas tema.")
+                val decoded = ThemePackageCodec.decode(bytes)
+                ThemeStore.validateDecodedPackage(decoded)
+                decoded
+            }
+        }
+        result.onSuccess { decoded ->
+            pendingThemeImport = decoded
+            selectedCategoryId = SettingsCategory.DISPLAY.id
+            themeFileStatus = null
+        }.onFailure { error ->
+            pendingThemeImport = null
+            selectedCategoryId = SettingsCategory.DISPLAY.id
+            themeFileStatus = "Gagal mengimpor tema: ${error.message ?: "berkas tidak valid"}"
+            Toast.makeText(context, themeFileStatus, Toast.LENGTH_LONG).show()
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -220,7 +257,22 @@ fun SettingsScreen(
         }
     }
 
+    val themeImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch { prepareThemeImport(uri) }
+        }
+    }
+
+    LaunchedEffect(incomingThemeUri) {
+        val uri = incomingThemeUri ?: return@LaunchedEffect
+        prepareThemeImport(uri)
+        onIncomingThemeUriConsumed()
+    }
+
     LaunchedEffect(Unit) {
+        refreshInstalledThemes()
         refreshShortcuts()
         crashEntries = CrashLogManager.getEntries(context)
         crashCount = crashEntries.size
@@ -492,7 +544,7 @@ fun SettingsScreen(
                                 val itemTheme = installedTheme.theme
                                 val isSelected = itemTheme.id == themeId
                                 ThemePreviewCard(
-                                    theme = itemTheme,
+                                    installedTheme = installedTheme,
                                     isSelected = isSelected,
                                     onClick = {
                                         coroutineScope.launch {
@@ -513,39 +565,66 @@ fun SettingsScreen(
                             fontSize = 14.sp
                         )
                         Text(
-                            text = "Ekspor tema aktif jadi satu berkas .sboard-theme berisi data tema dan ikonnya. Berkas ini bisa disimpan atau dibagikan.",
+                            text = "Tema bisa disimpan jadi satu berkas .sboardtheme berisi data tema dan ikonnya, lalu dipasang lagi di HP ini atau HP lain.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    val result = runCatching {
-                                        val activeTheme = installedThemes
-                                            .firstOrNull { it.theme.id == themeId }
-                                            ?: installedThemes.first()
-                                        val bytes = withContext(Dispatchers.IO) {
-                                            ThemeStore.exportPackage(context, activeTheme)
-                                        }
-                                        pendingThemeExportBytes = bytes
-                                        ThemePackageCodec.suggestedFileName(activeTheme.originalTheme)
-                                    }
-                                    result.onSuccess { fileName ->
-                                        themeExportLauncher.launch(fileName)
-                                    }.onFailure { error ->
-                                        pendingThemeExportBytes = null
-                                        themeFileStatus = "Gagal mengekspor tema: ${error.message}"
-                                        Toast.makeText(
-                                            context,
-                                            themeFileStatus,
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Ekspor tema aktif", fontSize = 13.sp)
+                            Button(
+                                onClick = {
+                                    themeImportLauncher.launch(arrayOf("*/*"))
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Impor tema", fontSize = 13.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        val result = runCatching {
+                                            val (activeTheme, bytes) = withContext(Dispatchers.IO) {
+                                                val found = ThemeStore.findTheme(context, themeId)
+                                                    ?: ThemeStore.builtInThemes().first()
+                                                found to ThemeStore.exportPackage(context, found)
+                                            }
+                                            pendingThemeExportBytes = bytes
+                                            ThemePackageCodec.suggestedFileName(activeTheme.originalTheme)
+                                        }
+                                        result.onSuccess { fileName ->
+                                            themeExportLauncher.launch(fileName)
+                                        }.onFailure { error ->
+                                            pendingThemeExportBytes = null
+                                            themeFileStatus = "Gagal mengekspor tema: ${error.message}"
+                                            Toast.makeText(
+                                                context,
+                                                themeFileStatus,
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Ekspor tema aktif", fontSize = 13.sp)
+                            }
+                        }
+                        val activeInstalledTheme = installedThemes
+                            .firstOrNull { it.theme.id == themeId }
+                        if (activeInstalledTheme != null && !activeInstalledTheme.isBuiltIn) {
+                            OutlinedButton(
+                                onClick = { showDeleteThemeDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Hapus tema impor aktif", fontSize = 13.sp)
+                            }
                         }
                         themeFileStatus?.let { status ->
                             Text(
@@ -1197,6 +1276,164 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
 
+        pendingThemeImport?.let { decoded ->
+            val importTheme = decoded.manifest.theme
+            AlertDialog(
+                onDismissRequest = { pendingThemeImport = null },
+                modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+                containerColor = settingsSurface(),
+                shape = RoundedCornerShape(28.dp),
+                title = {
+                    Text(
+                        text = "Pasang tema ini?",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = importTheme.name,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                        if (decoded.manifest.author.isNotBlank()) {
+                            Text(
+                                text = "Oleh ${decoded.manifest.author}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = if (decoded.icons.isEmpty()) {
+                                "Tema warna tanpa ikon. Tema akan dipasang dan langsung dipakai."
+                            } else {
+                                "Tema berisi ${decoded.icons.size} ikon tombol. Tema akan dipasang dan langsung dipakai."
+                            },
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            coroutineScope.launch {
+                                val result = runCatching {
+                                    val installed = withContext(Dispatchers.IO) {
+                                        ThemeStore.installPackage(context, decoded)
+                                    }
+                                    refreshInstalledThemes()
+                                    preferences.setThemeId(installed.theme.id)
+                                    installed
+                                }
+                                result.onSuccess { installed ->
+                                    pendingThemeImport = null
+                                    themeFileStatus = "Tema ${installed.theme.name} berhasil dipasang."
+                                    Toast.makeText(
+                                        context,
+                                        themeFileStatus,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }.onFailure { error ->
+                                    pendingThemeImport = null
+                                    themeFileStatus =
+                                        "Gagal memasang tema: ${error.message ?: "penyimpanan tidak bisa ditulis"}"
+                                    Toast.makeText(
+                                        context,
+                                        themeFileStatus,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Pasang tema")
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { pendingThemeImport = null },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        if (showDeleteThemeDialog) {
+            val activeInstalledTheme = installedThemes.firstOrNull { it.theme.id == themeId }
+            AlertDialog(
+                onDismissRequest = { showDeleteThemeDialog = false },
+                modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
+                containerColor = settingsSurface(),
+                shape = RoundedCornerShape(28.dp),
+                title = {
+                    Text(
+                        text = "Hapus tema impor?",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Tema ${activeInstalledTheme?.theme?.name ?: ""} akan dihapus dari HP ini dan keyboard kembali ke OLED Black. Berkas .sboardtheme yang sudah diekspor tidak ikut terhapus.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val themeToDelete = activeInstalledTheme
+                            showDeleteThemeDialog = false
+                            if (themeToDelete != null && !themeToDelete.isBuiltIn) {
+                                coroutineScope.launch {
+                                    val result = runCatching {
+                                        val deleted = withContext(Dispatchers.IO) {
+                                            ThemeStore.deleteImportedTheme(
+                                                context,
+                                                themeToDelete.theme.id
+                                            )
+                                        }
+                                        if (!deleted) error("Tema tidak ditemukan atau tidak bisa dihapus.")
+                                        preferences.setThemeId(SboardTheme.OledBlack.id)
+                                        refreshInstalledThemes()
+                                    }
+                                    themeFileStatus = if (result.isSuccess) {
+                                        "Tema ${themeToDelete.theme.name} dihapus."
+                                    } else {
+                                        "Gagal menghapus tema: ${result.exceptionOrNull()?.message}"
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        themeFileStatus,
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("Hapus")
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { showDeleteThemeDialog = false },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
         if (showShortcutDialog) {
             AlertDialog(
                 onDismissRequest = { showShortcutDialog = false },
@@ -1343,11 +1580,22 @@ internal fun SettingSwitchRow(
 
 @Composable
 private fun ThemePreviewCard(
-    theme: SboardTheme,
+    installedTheme: InstalledTheme,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val theme = installedTheme.theme
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+    var previewBitmap by remember(installedTheme.theme.id, installedTheme.sourceHash) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    LaunchedEffect(installedTheme.theme.id, installedTheme.sourceHash) {
+        if (!installedTheme.isBuiltIn) {
+            previewBitmap = withContext(Dispatchers.IO) {
+                ThemeStore.loadPreviewIconBitmap(installedTheme)
+            }
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -1381,7 +1629,13 @@ private fun ThemePreviewCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (previewIconRes != null) {
+                    if (previewBitmap != null) {
+                        Image(
+                            bitmap = previewBitmap!!,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else if (previewIconRes != null) {
                         Image(
                             painter = painterResource(id = previewIconRes),
                             contentDescription = null,
@@ -1411,6 +1665,12 @@ private fun ThemePreviewCard(
                 fontSize = 12.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = Color(theme.keyTextColor)
+            )
+
+            Text(
+                text = if (installedTheme.isBuiltIn) "Bawaan" else "Impor",
+                fontSize = 10.sp,
+                color = Color(theme.keySecondaryTextColor)
             )
 
             if (isSelected) {

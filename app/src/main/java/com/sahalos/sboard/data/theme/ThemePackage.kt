@@ -16,7 +16,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 /**
- * Format berkas tema Sboard (`.sboard-theme`): arsip ZIP berisi
+ * Format berkas tema Sboard (`.sboardtheme`, ekstensi lama
+ * `.sboard-theme` tetap diterima saat import): arsip ZIP berisi
  * `theme.json` dan ikon yang dirujuk `keyIconMap` di folder `icons/`.
  *
  * Berkas tema murni data + gambar. Tidak ada code yang dijalankan dari
@@ -52,7 +53,7 @@ class ThemePackageException(message: String) : IllegalArgumentException(message)
 
 object ThemePackageCodec {
     const val CURRENT_FORMAT_VERSION = 1
-    const val FILE_EXTENSION = "sboard-theme"
+    const val FILE_EXTENSION = "sboardtheme"
 
     const val MAX_PACKAGE_BYTES = 5 * 1024 * 1024
     const val MAX_JSON_BYTES = 256 * 1024
@@ -170,7 +171,7 @@ object ThemePackageCodec {
         } catch (e: ThemePackageException) {
             throw e
         } catch (e: Exception) {
-            throw ThemePackageException("Berkas tema tidak bisa dibuka. Pastikan berkasnya .sboard-theme yang utuh.")
+            throw ThemePackageException("Berkas tema tidak bisa dibuka. Pastikan berkasnya .sboardtheme yang utuh.")
         }
 
         val themeJson = manifestBytes
@@ -179,6 +180,24 @@ object ThemePackageCodec {
         validateManifest(manifest)
         validateIcons(manifest.theme, icons)
         return DecodedThemePackage(manifest = manifest, icons = icons)
+    }
+
+    /** Baca berkas pilihan user dengan batas keras, tanpa memuat file raksasa ke memori. */
+    fun readPackageBytes(input: InputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(32 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_PACKAGE_BYTES) {
+                throw ThemePackageException("Berkas tema terlalu besar (maksimal 5 MB).")
+            }
+            output.write(buffer, 0, read)
+        }
+        if (total == 0) throw ThemePackageException("Berkas tema kosong.")
+        return output.toByteArray()
     }
 
     fun suggestedFileName(theme: SboardTheme): String {

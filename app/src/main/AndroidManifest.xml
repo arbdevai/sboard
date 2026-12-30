@@ -61,19 +61,24 @@
                 <data android:scheme="sboard" android:host="theme" />
             </intent-filter>
 
-            <!-- File Association for .sboard-theme files -->
-            <intent-filter>
+            <!-- File association for .sboardtheme theme packages.
+                 Ekstensi lama .sboard-theme tetap diterima. File yang
+                 dibuka hanya divalidasi lalu diminta konfirmasi di
+                 Pengaturan; tidak pernah langsung terpasang diam-diam. -->
+            <intent-filter android:label="Impor tema Sboard">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
                 <data android:scheme="content" />
+                <data android:pathPattern=".*\\.sboardtheme" />
                 <data android:pathPattern=".*\\.sboard-theme" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter android:label="Impor tema Sboard">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
                 <data android:scheme="file" />
+                <data android:pathPattern=".*\\.sboardtheme" />
                 <data android:pathPattern=".*\\.sboard-theme" />
             </intent-filter>
         </activity>

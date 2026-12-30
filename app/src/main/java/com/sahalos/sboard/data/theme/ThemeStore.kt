@@ -1,8 +1,17 @@
 package com.sahalos.sboard.data.theme
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.sahalos.sboard.model.SboardTheme
 import java.io.File
+import java.security.MessageDigest
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Tema yang terpasang di aplikasi. [theme] adalah data yang dirender dan
@@ -15,25 +24,147 @@ data class InstalledTheme(
     val isBuiltIn: Boolean,
     val author: String = "",
     val directory: File? = null,
-    val originalTheme: SboardTheme = theme
+    val originalTheme: SboardTheme = theme,
+    val sourceHash: String = ""
+)
+
+@Serializable
+private data class StoredThemeMetadata(
+    val installedTheme: SboardTheme,
+    val originalTheme: SboardTheme,
+    val author: String = "",
+    val sourceHash: String,
+    val importedAt: Long
 )
 
 object ThemeStore {
+    private const val MAX_CACHED_ICONS = 48
+    private const val MAX_DECODED_ICON_DIMENSION = 256
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    // Cache bitmap ikon hasil import. Decode hanya saat tema dipilih/dibuka,
+    // tidak pernah di jalur ketikan. Batas entri mencegah cache tumbuh liar.
+    private val bitmapCache = LinkedHashMap<String, ImageBitmap>()
+
     fun builtInThemes(): List<InstalledTheme> =
         SboardTheme.AvailableThemes.map { theme ->
             InstalledTheme(theme = theme, isBuiltIn = true)
         }
 
-    fun installedThemes(context: Context): List<InstalledTheme> {
-        // Bagian import menambahkan tema dari filesDir/themes ke daftar ini.
-        return builtInThemes()
-    }
+    fun installedThemes(context: Context): List<InstalledTheme> =
+        builtInThemes() + importedThemes(context)
 
     fun findTheme(context: Context, themeId: String): InstalledTheme? =
         installedThemes(context).firstOrNull { it.theme.id == themeId }
 
     /**
-     * Buat berkas `.sboard-theme` untuk tema terpasang apa pun. Ikon tema
+     * Validasi ikon hasil decode paket: dimensi dibatasi dan gambar harus
+     * benar-benar bisa di-decode Android, bukan hanya magic byte-nya cocok.
+     */
+    fun validateDecodedPackage(decoded: DecodedThemePackage) {
+        decoded.icons.forEach { (assetName, icon) ->
+            val bitmap = decodeIconBitmap(icon.bytes, assetName)
+            bitmap.recycle()
+        }
+    }
+
+    /**
+     * Pasang tema hasil import ke filesDir/themes/<id-unik>/.
+     *
+     * Id terpasang selalu berawalan `imported_` + slug id asli + hash isi,
+     * jadi tema import tidak pernah menimpa tema bawaan. Import berkas yang
+     * sama persis menghasilkan id yang sama dan tidak membuat duplikat;
+     * isi berbeda dengan id asli sama menjadi tema terpisah.
+     */
+    fun installPackage(context: Context, decoded: DecodedThemePackage): InstalledTheme {
+        validateDecodedPackage(decoded)
+
+        val originalTheme = decoded.manifest.theme
+        val canonicalBytes = ThemePackageCodec.encode(
+            theme = originalTheme,
+            author = decoded.manifest.author,
+            icons = decoded.icons
+        )
+        val sourceHash = sha256Hex(canonicalBytes)
+        val slug = originalTheme.id.lowercase().take(48).trim('-', '_').ifEmpty { "tema" }
+        val installedId = "imported_${slug}_${sourceHash.take(10)}"
+        val installedTheme = originalTheme.copy(id = installedId)
+
+        val root = themesRoot(context)
+        if (!root.exists() && !root.mkdirs()) {
+            throw ThemePackageException("Penyimpanan tema tidak bisa dibuat.")
+        }
+        val target = File(root, installedId)
+        if (target.exists()) {
+            readStoredTheme(target)?.let { existing ->
+                if (existing.sourceHash == sourceHash) return existing
+            }
+            // Folder sisa/rusak dengan id yang sama: bersihkan lalu pasang ulang.
+            target.deleteRecursively()
+            clearBitmapCacheFor(target)
+        }
+
+        val temp = File(root, ".tmp-$installedId-${System.nanoTime()}")
+        try {
+            val iconsDir = File(temp, "icons")
+            if (!iconsDir.mkdirs()) {
+                throw ThemePackageException("Penyimpanan tema tidak bisa dibuat.")
+            }
+            decoded.icons.forEach { (assetName, icon) ->
+                File(iconsDir, "$assetName.${icon.extension}").writeBytes(icon.bytes)
+            }
+            val metadata = StoredThemeMetadata(
+                installedTheme = installedTheme,
+                originalTheme = originalTheme,
+                author = decoded.manifest.author,
+                sourceHash = sourceHash,
+                importedAt = System.currentTimeMillis()
+            )
+            File(temp, "metadata.json").writeText(json.encodeToString(metadata), Charsets.UTF_8)
+
+            if (!temp.renameTo(target)) {
+                throw ThemePackageException("Tema gagal dipasang: penyimpanan tidak bisa ditulis.")
+            }
+        } catch (e: ThemePackageException) {
+            temp.deleteRecursively()
+            throw e
+        } catch (e: Exception) {
+            temp.deleteRecursively()
+            throw ThemePackageException("Tema gagal dipasang: ${e.message ?: "penyimpanan tidak bisa ditulis"}")
+        }
+
+        return InstalledTheme(
+            theme = installedTheme,
+            isBuiltIn = false,
+            author = decoded.manifest.author,
+            directory = target,
+            originalTheme = originalTheme,
+            sourceHash = sourceHash
+        )
+    }
+
+    /** Hapus tema hasil import. Tema bawaan selalu ditolak. */
+    fun deleteImportedTheme(context: Context, themeId: String): Boolean {
+        if (SboardTheme.AvailableThemes.any { it.id == themeId }) return false
+        if (!themeId.startsWith("imported_")) return false
+        val root = themesRoot(context)
+        val target = File(root, themeId)
+        val rootPath = root.canonicalPath
+        val targetPath = target.canonicalPath
+        if (!targetPath.startsWith(rootPath + File.separator)) return false
+        if (!target.exists()) return false
+        val deleted = target.deleteRecursively()
+        if (deleted) clearBitmapCacheFor(target)
+        return deleted
+    }
+
+    /**
+     * Buat berkas `.sboardtheme` untuk tema terpasang apa pun. Ikon tema
      * bawaan diambil dari resources; ikon tema import diambil dari folder
      * tema di penyimpanan aplikasi.
      */
@@ -52,6 +183,71 @@ object ThemeStore {
         )
     }
 
+    /** Bitmap semua ikon tema import untuk render keyboard (di-cache). */
+    fun loadIconBitmaps(installedTheme: InstalledTheme): Map<String, ImageBitmap> {
+        val directory = installedTheme.directory ?: return emptyMap()
+        val result = linkedMapOf<String, ImageBitmap>()
+        installedTheme.theme.keyIconMap.values.toSet().forEach { assetName ->
+            val file = iconFile(directory, assetName) ?: return@forEach
+            loadIconBitmap(file, assetName)?.let { result[assetName] = it }
+        }
+        return result
+    }
+
+    /** Satu bitmap ikon untuk pratinjau di Pengaturan (tema import saja). */
+    fun loadPreviewIconBitmap(installedTheme: InstalledTheme): ImageBitmap? {
+        val directory = installedTheme.directory ?: return null
+        val assetName = installedTheme.theme.keyIconMap["q"]
+            ?: installedTheme.theme.keyIconMap.values.firstOrNull()
+            ?: return null
+        val file = iconFile(directory, assetName) ?: return null
+        return loadIconBitmap(file, assetName)
+    }
+
+    private fun themesRoot(context: Context): File = File(context.filesDir, "themes")
+
+    private fun importedThemes(context: Context): List<InstalledTheme> {
+        val root = themesRoot(context)
+        val dirs = root.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }
+            ?: return emptyList()
+        return dirs.mapNotNull { readStoredTheme(it) }
+            .sortedWith(compareBy({ it.theme.name.lowercase() }, { it.theme.id }))
+    }
+
+    private fun readStoredTheme(directory: File): InstalledTheme? {
+        return try {
+            val metadataFile = File(directory, "metadata.json")
+            if (!metadataFile.isFile) return null
+            val metadata = json.decodeFromString<StoredThemeMetadata>(
+                metadataFile.readText(Charsets.UTF_8)
+            )
+            if (metadata.installedTheme.id != directory.name) return null
+            if (!metadata.installedTheme.id.startsWith("imported_")) return null
+            val iconsComplete = metadata.installedTheme.keyIconMap.values.toSet()
+                .all { assetName -> iconFile(directory, assetName) != null }
+            if (!iconsComplete) return null
+            InstalledTheme(
+                theme = metadata.installedTheme,
+                isBuiltIn = false,
+                author = metadata.author,
+                directory = directory,
+                originalTheme = metadata.originalTheme,
+                sourceHash = metadata.sourceHash
+            )
+        } catch (e: Exception) {
+            // Tema import yang rusak dilewati, bukan membuat Pengaturan crash.
+            null
+        }
+    }
+
+    private fun iconFile(directory: File, assetName: String): File? {
+        listOf("webp", "png").forEach { extension ->
+            val file = File(directory, "icons/$assetName.$extension")
+            if (file.isFile) return file
+        }
+        return null
+    }
+
     private fun readInstalledIcon(
         context: Context,
         installedTheme: InstalledTheme,
@@ -59,14 +255,60 @@ object ThemeStore {
     ): ThemeIconData? {
         val directory = installedTheme.directory
         if (directory != null) {
-            listOf("webp", "png").forEach { extension ->
-                val file = File(directory, "icons/$assetName.$extension")
-                if (file.isFile) {
-                    return ThemeIconData(extension = extension, bytes = file.readBytes())
-                }
-            }
-            return null
+            val file = iconFile(directory, assetName) ?: return null
+            return ThemeIconData(
+                extension = file.extension.lowercase(),
+                bytes = file.readBytes()
+            )
         }
         return BuiltInThemeAssets.read(context, assetName)
+    }
+
+    @Synchronized
+    private fun loadIconBitmap(file: File, assetName: String): ImageBitmap? {
+        val key = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
+        bitmapCache[key]?.let { return it }
+        val bitmap = try {
+            decodeIconBitmap(file.readBytes(), assetName)
+        } catch (e: Exception) {
+            return null
+        }
+        val imageBitmap = bitmap.asImageBitmap()
+        bitmapCache[key] = imageBitmap
+        while (bitmapCache.size > MAX_CACHED_ICONS) {
+            val eldest = bitmapCache.keys.firstOrNull() ?: break
+            bitmapCache.remove(eldest)
+        }
+        return imageBitmap
+    }
+
+    @Synchronized
+    private fun clearBitmapCacheFor(directory: File) {
+        val prefix = directory.absolutePath + File.separator
+        bitmapCache.keys.removeAll { it.startsWith(prefix) }
+    }
+
+    private fun decodeIconBitmap(bytes: ByteArray, assetName: String): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        ThemePackageCodec.validateIconDimensions(assetName, bounds.outWidth, bounds.outHeight)
+
+        var sampleSize = 1
+        while (
+            bounds.outWidth / (sampleSize * 2) >= MAX_DECODED_ICON_DIMENSION ||
+            bounds.outHeight / (sampleSize * 2) >= MAX_DECODED_ICON_DIMENSION
+        ) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            ?: throw ThemePackageException("Ikon tema tidak bisa dibaca: $assetName")
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { byte -> "%02x".format(byte) }
     }
 }

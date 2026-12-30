@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
@@ -16,6 +19,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var preferences: SboardPreferences
     private lateinit var clipboardManager: SboardClipboardManager
+    private var incomingThemeUri by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +34,9 @@ class MainActivity : ComponentActivity() {
             SboardAppTheme {
                 SettingsScreen(
                     preferences = preferences,
-                    clipboardManager = clipboardManager
+                    clipboardManager = clipboardManager,
+                    incomingThemeUri = incomingThemeUri,
+                    onIncomingThemeUriConsumed = { incomingThemeUri = null }
                 )
             }
         }
@@ -53,8 +59,13 @@ class MainActivity : ComponentActivity() {
             if (!downloadUrl.isNullOrEmpty()) {
                 Toast.makeText(this, "Tautan tema terdeteksi: $downloadUrl", Toast.LENGTH_SHORT).show()
             }
-        } else if (intent.action == Intent.ACTION_VIEW && data.path?.endsWith(".sboard-theme") == true) {
-            Toast.makeText(this, "Memproses berkas tema Sboard...", Toast.LENGTH_SHORT).show()
+        } else if (
+            intent.action == Intent.ACTION_VIEW &&
+            (data.scheme == "content" || data.scheme == "file")
+        ) {
+            // File tema dari file manager/browser: jangan langsung dipasang.
+            // SettingsScreen memvalidasi lalu meminta konfirmasi user.
+            incomingThemeUri = data
         }
     }
 }

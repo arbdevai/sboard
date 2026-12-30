@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +61,8 @@ import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.core.TextEditUtils
 import com.sahalos.sboard.data.CrashLogManager
 import com.sahalos.sboard.data.SboardPreferences
+import com.sahalos.sboard.data.theme.InstalledTheme
+import com.sahalos.sboard.data.theme.ThemeStore
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
 import com.sahalos.sboard.model.KeyboardMode
@@ -81,6 +84,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SboardIME : InputMethodService(),
     LifecycleOwner,
@@ -334,7 +338,30 @@ class SboardIME : InputMethodService(),
                 val clips by clipboardManager.clips.collectAsStateWithLifecycle()
                 val recentEmojis by preferences.recentEmojis.collectAsStateWithLifecycle(initialValue = emptyList())
 
-                val activeTheme = SboardTheme.AvailableThemes.find { it.id == themeId } ?: SboardTheme.OledBlack
+                var activeInstalledTheme by remember { mutableStateOf<InstalledTheme?>(null) }
+                var activeThemeIconBitmaps by remember {
+                    mutableStateOf<Map<String, ImageBitmap>>(emptyMap())
+                }
+                LaunchedEffect(themeId) {
+                    val installedTheme = withContext(Dispatchers.IO) {
+                        ThemeStore.findTheme(this@SboardIME, themeId)
+                    }
+                    val iconBitmaps = withContext(Dispatchers.IO) {
+                        installedTheme?.let { ThemeStore.loadIconBitmaps(it) } ?: emptyMap()
+                    }
+                    activeInstalledTheme = installedTheme
+                    activeThemeIconBitmaps = iconBitmaps
+                }
+                val matchingInstalledTheme = activeInstalledTheme
+                    ?.takeIf { it.theme.id == themeId }
+                val activeTheme = matchingInstalledTheme?.theme
+                    ?: SboardTheme.AvailableThemes.find { it.id == themeId }
+                    ?: SboardTheme.OledBlack
+                val activeIconBitmaps = if (matchingInstalledTheme != null) {
+                    activeThemeIconBitmaps
+                } else {
+                    emptyMap()
+                }
 
                 // Calculate exact keyboard bounds with locked constant container height (No layer size jumping)
                 val has5RowsConfigured = enableNumberRow && !isNumberPadField && !isPhonePadField
@@ -357,6 +384,7 @@ class SboardIME : InputMethodService(),
                             SboardKeyboardView(
                                 modifierState = modifierState,
                                 theme = activeTheme,
+                                themeIconBitmaps = activeIconBitmaps,
                                 suggestions = if (!enablePassiveSuggestions || isPasswordField || isNumberPadField || isPhonePadField) emptyList() else currentSuggestions,
                                 composingWord = currentComposingWord,
                                 bottomPaddingDp = bottomPadding,
