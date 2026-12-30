@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "themes": [
+    {
+      "id": "cyber_mecha",
+      "name": "Cyber Mecha",
+      "author": "Sboard",
+      "description": "Gaya gaming mecha: tombol gunmetal sudut terpotong miring, WASD dan enter oranye menyala, garis hazard di tepi atas keyboard.",
+      "previewFile": "cyber-mecha.png",
+      "themeFile": "Cyber-Mecha.sboardtheme",
+      "sizeBytes": 571,
+      "minAppVersion": "1.0.53"
+    },
+    {
+      "id": "rgb_neon",
+      "name": "RGB Neon",
+      "author": "Sboard",
+      "description": "Gaya esports RGB: tombol hitam dengan garis tepi gradasi pelangi dan glow, WASD dan enter gradasi penuh.",
+      "previewFile": "rgb-neon.png",
+      "themeFile": "RGB-Neon.sboardtheme",
+      "sizeBytes": 715,
+      "minAppVersion": "1.0.54"
+    }
+  ]
+}
