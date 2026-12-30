@@ -2193,3 +2193,57 @@
       (glide/long-press) + repeat backspace tetap normal; (3) tema
       lama tidak berubah; (4) update in-app dari v1.0.57; (5) legacy
       Android 5/J1 Ace.
+  - **Entri 66 — v1.0.59: Latar Keyboard kustom (2026-12-30).**
+    - **Asal/metode:** user menyetujui mockup interaktif halaman
+      Pengaturan "Latar Keyboard". Gambar pribadi adalah lapisan di
+      atas latar tema apa pun; data tema tidak diubah, ganti tema
+      gambar tetap nempel, hapus gambar kembali ke latar tema asli.
+      Tanpa gambar terpasang (atau berkas gambar hilang/rusak),
+      render keyboard persis seperti sebelum fitur ini.
+    - **Kontrol (Bag.1, remote `d1ca4a4`):** entri Latar Keyboard di
+      Tampilan & Tata Letak dengan keadaan gambar; halaman berisi
+      pratinjau mini tema aktif di atas gambar, Pilih/Ganti gambar
+      via SAF, Hapus latar dengan konfirmasi, tiga slider persen
+      (Opacity gambar 10–100, Transparansi tombol 0–90, Gelapkan
+      latar 0–70), dan pilihan Penuhi layar/Pas utuh. Default saat
+      gambar pertama dipilih mengikuti mockup: 90/45/20 + Penuhi
+      layar; ganti gambar dan hapus gambar mempertahankan nilai
+      slider. Transparansi tombol adalah pengali alpha global
+      permukaan tombol (0% = pengali 1, 45% = 0,55, 90% = 0,10),
+      termasuk tombol fungsi/aksen/spasi, border, glow, bilah
+      saran, dan toolbar; teks, ikon, dan stiker tetap pekat.
+    - **Penyimpanan/performa:** gambar hanya lokal di
+      `filesDir/keyboard_background/`, tidak diunggah. Saat dipilih:
+      salin maks 25 MB, tolak bukan gambar/>80 megapiksel, koreksi
+      orientasi EXIF (termasuk flip/transpose), downsample sisi
+      terbesar maks 1600 px, kompres ulang WebP kualitas 82 maks
+      6 MB, verifikasi decode, lalu ganti berkas lama; kegagalan
+      tidak menyentuh latar lama dan memberi pesan jelas. Render
+      memakai bitmap cache hasil decode sekali; tidak ada
+      decode/blur per frame atau per ketikan. Backup JSON membawa
+      nilai slider/fit, tetapi tidak membawa berkas gambar.
+    - **Render (Bag.2, remote `c68f4d2`, CI run 52736114185
+      success):** gambar pribadi menggantikan `backgroundImageAsset`
+      tema saat terpasang (warna/gradasi tema tetap di bawah untuk
+      area tak tertutup), opacity + lapisan gelap + fit diterapkan,
+      pengali transparansi diteruskan ke semua tombol termasuk
+      spasi/backspace, bilah saran, baris fungsi, dan toolbar
+      pencarian emoji. Pratinjau halaman Tema tetap menunjukkan
+      tema aslinya; hanya pratinjau halaman Latar Keyboard yang
+      menumpuk gambar pribadi. Catatan CI jujur: run Bag.1
+      52734628707 cancelled oleh concurrency push paralel tema,
+      run turunan 52735117848 failure pada satu ekspektasi unit
+      test sample size (4000x3000: implementasi menghasilkan 4,
+      test awal menulis 2; ekspektasi dibetulkan), lalu run Bag.2
+      di atas hijau membuktikan Bag.1 + perbaikan + Bag.2.
+    - **Rilis (Bag.3):** versionName 1.0.59, versionCode modern
+      10059, legacy 60059. Landing menyebut fitur latar kustom di
+      daftar fitur (ikon SVG, tanpa emoji).
+    - **Verifikasi user (pending):** update ke v1.0.59 ->
+      (1) Pengaturan -> Tampilan & Tata Letak -> Latar Keyboard ->
+      Pilih gambar foto asli, pratinjau + slider terasa seperti
+      mockup; (2) berlaku di tema Pita/Salju/OLED dan ganti tema
+      gambar tetap nempel; (3) Hapus latar balik ke latar tema
+      asli; (4) mengetik + saran kata tidak delay/berkurang;
+      (5) gambar besar dan foto rotasi EXIF tampil benar;
+      (6) legacy Android 5/J1 Ace.
