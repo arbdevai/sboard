@@ -1280,6 +1280,11 @@ fun SettingsScreen(
 
         pendingThemeImport?.let { decoded ->
             val importTheme = decoded.manifest.theme
+            val requiredVersion = ThemePackageCodec.effectiveMinAppVersion(decoded.manifest)
+            val needsNewerApp = ThemePackageCodec.needsNewerApp(
+                decoded.manifest,
+                BuildConfig.VERSION_NAME
+            )
             AlertDialog(
                 onDismissRequest = { pendingThemeImport = null },
                 modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
@@ -1315,6 +1320,18 @@ fun SettingsScreen(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (needsNewerApp) {
+                            Text(
+                                text = "Peringatan: tema ini butuh Sboard versi $requiredVersion " +
+                                    "supaya tampil penuh. Aplikasi kamu versi " +
+                                    "${BuildConfig.VERSION_NAME}, jadi sebagian efek tema " +
+                                    "mungkin tidak tampil. Perbarui Sboard untuk tampilan " +
+                                    "penuh, atau pasang tetap apa adanya.",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 },
                 confirmButton = {
@@ -1351,7 +1368,7 @@ fun SettingsScreen(
                         },
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Pasang tema")
+                        Text(if (needsNewerApp) "Pasang tetap" else "Pasang tema")
                     }
                 },
                 dismissButton = {

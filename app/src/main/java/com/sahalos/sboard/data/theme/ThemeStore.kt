@@ -85,6 +85,18 @@ object ThemeStore {
         validateDecodedPackage(decoded)
 
         val originalTheme = decoded.manifest.theme
+        // Berkas yang sama persis tidak membuat duplikat, walau hash kanonis
+        // berubah antarversi aplikasi (mis. field minAppVersion baru).
+        importedThemes(context).firstOrNull { existing ->
+            existing.originalTheme == originalTheme &&
+                existing.directory != null &&
+                decoded.icons.all { (assetName, icon) ->
+                    val file = iconFile(existing.directory, assetName)
+                    file != null && file.extension.lowercase() == icon.extension &&
+                        file.readBytes().contentEquals(icon.bytes)
+                } &&
+                existing.originalTheme.keyIconMap.values.toSet() == decoded.icons.keys
+        }?.let { return it }
         val canonicalBytes = ThemePackageCodec.encode(
             theme = originalTheme,
             author = decoded.manifest.author,

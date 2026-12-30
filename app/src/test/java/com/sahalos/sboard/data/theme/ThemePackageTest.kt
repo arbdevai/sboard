@@ -107,7 +107,98 @@ class ThemePackageTest {
         val decoded = ThemePackageCodec.decode(file.readBytes())
         assertEquals(SboardTheme.CyberMecha, decoded.manifest.theme)
         assertEquals("Sboard", decoded.manifest.author)
+        assertEquals("1.0.53", decoded.manifest.minAppVersion)
         assertTrue(decoded.icons.isEmpty())
+    }
+
+    @Test
+    fun requiredMinAppVersion_computedFromFeaturesUsed() {
+        // Tema polos tidak memaksa update: cukup versi pertama import/export.
+        assertEquals("1.0.52", ThemePackageCodec.requiredMinAppVersion(SboardTheme.OledBlack))
+        assertEquals("1.0.52", ThemePackageCodec.requiredMinAppVersion(SboardTheme.MaterialLight))
+        // Ikon + gradasi + awan spasi sudah dikenal aplikasi 1.0.52.
+        assertEquals("1.0.52", ThemePackageCodec.requiredMinAppVersion(SboardTheme.Cuaca3D))
+        // Efek mecha baru dikenal 1.0.53.
+        assertEquals("1.0.53", ThemePackageCodec.requiredMinAppVersion(SboardTheme.CyberMecha))
+    }
+
+    @Test
+    fun encode_writesComputedMinAppVersionNotCurrentApp() {
+        val plain = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(SboardTheme.OledBlack, icons = emptyMap())
+        )
+        assertEquals("1.0.52", plain.manifest.minAppVersion)
+        val mecha = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(SboardTheme.CyberMecha, author = "Sboard", icons = emptyMap())
+        )
+        assertEquals("1.0.53", mecha.manifest.minAppVersion)
+    }
+
+    @Test
+    fun compareVersions_semverNumeric() {
+        assertTrue(ThemePackageCodec.compareVersions("1.0.53", "1.0.52") > 0)
+        assertTrue(ThemePackageCodec.compareVersions("1.0.52", "1.0.53") < 0)
+        assertEquals(0, ThemePackageCodec.compareVersions("1.0.53", "1.0.53"))
+        assertTrue(ThemePackageCodec.compareVersions("1.1.0", "1.0.99") > 0)
+        assertTrue(ThemePackageCodec.compareVersions("2.0.0", "1.9.9") > 0)
+    }
+
+    @Test
+    fun needsNewerApp_declaredAndComputed() {
+        // Berkas lama tanpa deklarasi: dinilai dari fiturnya, tidak diam-diam polos.
+        val oldMechaJson = """
+            {
+              "formatVersion": 1,
+              "author": "Sboard",
+              "theme": {"id": "cyber_mecha", "name": "Cyber Mecha",
+                        "keyShape": "clipped", "keyClipSizeDp": 7,
+                        "accentKeyLabels": ["w", "a", "s", "d"]}
+            }
+        """.trimIndent()
+        val oldMecha = ThemePackageCodec.decode(
+            zipOf("theme.json" to oldMechaJson.toByteArray(Charsets.UTF_8))
+        )
+        assertEquals("", oldMecha.manifest.minAppVersion)
+        assertEquals("1.0.53", ThemePackageCodec.effectiveMinAppVersion(oldMecha.manifest))
+        assertTrue(ThemePackageCodec.needsNewerApp(oldMecha.manifest, "1.0.52"))
+        assertTrue(!ThemePackageCodec.needsNewerApp(oldMecha.manifest, "1.0.53"))
+        assertTrue(!ThemePackageCodec.needsNewerApp(oldMecha.manifest, "1.0.54"))
+
+        // Berkas lama tema polos: tanpa peringatan palsu di aplikasi 1.0.52.
+        val oldPlain = ThemePackageCodec.decode(
+            zipOf("theme.json" to manifestJson().toByteArray(Charsets.UTF_8))
+        )
+        assertTrue(!ThemePackageCodec.needsNewerApp(oldPlain.manifest, "1.0.52"))
+
+        // Deklarasi lebih tinggi dari hitungan fitur tetap dihormati.
+        val futureJson = """
+            {
+              "formatVersion": 1,
+              "author": "",
+              "minAppVersion": "9.9.9",
+              "theme": {"id": "tema_uji", "name": "Tema Uji"}
+            }
+        """.trimIndent()
+        val future = ThemePackageCodec.decode(
+            zipOf("theme.json" to futureJson.toByteArray(Charsets.UTF_8))
+        )
+        assertEquals("9.9.9", ThemePackageCodec.effectiveMinAppVersion(future.manifest))
+        assertTrue(ThemePackageCodec.needsNewerApp(future.manifest, "1.0.54"))
+    }
+
+    @Test
+    fun decode_invalidMinAppVersionIsRejected() {
+        val json = """
+            {
+              "formatVersion": 1,
+              "author": "",
+              "minAppVersion": "besok",
+              "theme": {"id": "tema_uji", "name": "Tema Uji"}
+            }
+        """.trimIndent()
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.decode(zipOf("theme.json" to json.toByteArray(Charsets.UTF_8)))
+        }
     }
 
     @Test

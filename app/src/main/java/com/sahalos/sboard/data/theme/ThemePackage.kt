@@ -28,7 +28,12 @@ import kotlinx.serialization.json.intOrNull
 data class ThemePackageManifest(
     val formatVersion: Int,
     val theme: SboardTheme,
-    val author: String = ""
+    val author: String = "",
+    // Versi aplikasi minimum (semver, mis. "1.0.53") supaya tema tampil
+    // penuh. Kosong pada berkas lama sebelum v1.0.54. Semver dipakai, bukan
+    // versionCode, karena versionCode legacy = modern + 50000 sehingga
+    // perbandingan mentah antar-flavor menyesatkan.
+    val minAppVersion: String = ""
 )
 
 data class ThemeIconData(
@@ -77,6 +82,69 @@ object ThemePackageCodec {
         encodeDefaults = true
     }
 
+    /**
+     * Versi aplikasi minimum supaya [theme] tampil penuh, dihitung dari
+     * fitur yang benar-benar dipakai tema — bukan versi aplikasi saat
+     * export. Tema polos yang diexport dari aplikasi baru tetap bisa
+     * dipasang penuh di aplikasi lama yang sudah punya import/export.
+     *
+     * Peta fitur -> versi:
+     * - 1.0.52: dasar import/export, warna, gradasi, ikon tombol, awan spasi.
+     * - 1.0.53: bentuk clipped, tombol aksen, warna enter khusus, garis
+     *   hazard atas, saran tengah aksen.
+     * - 1.0.54: efek generik (garis tepi, glow, bentuk pill/sharp, warna
+     *   per tombol, gambar latar, gaya teks).
+     */
+    fun requiredMinAppVersion(theme: SboardTheme): String {
+        var required = "1.0.52"
+        fun bump(version: String) {
+            if (compareVersions(version, required) > 0) required = version
+        }
+        if (theme.keyShape != "rounded" || theme.keyClipSizeDp != 0 ||
+            theme.accentKeyLabels.isNotEmpty() || theme.accentKeyTextColor != 0L ||
+            theme.actionKeyColor != 0L || theme.topStripeStyle.isNotEmpty() ||
+            theme.topStripeColor != 0L || theme.topStripeAltColor != 0L ||
+            theme.topStripeHeightDp != 0 || theme.highlightMiddleSuggestion
+        ) {
+            bump("1.0.53")
+        }
+        return required
+    }
+
+    /**
+     * Kebutuhan versi efektif sebuah berkas: yang lebih tinggi antara
+     * deklarasi berkas dan hitungan fitur yang dikenal aplikasi ini.
+     * Berkas lama tanpa deklarasi tetap dinilai dari fiturnya, jadi tema
+     * berefek baru tidak lagi terpasang polos diam-diam.
+     */
+    fun effectiveMinAppVersion(manifest: ThemePackageManifest): String {
+        val computed = requiredMinAppVersion(manifest.theme)
+        val declared = manifest.minAppVersion.trim()
+        return if (declared.isNotEmpty() && compareVersions(declared, computed) > 0) {
+            declared
+        } else {
+            computed
+        }
+    }
+
+    /** True bila [currentVersion] lebih lama dari kebutuhan berkas. */
+    fun needsNewerApp(manifest: ThemePackageManifest, currentVersion: String): Boolean =
+        compareVersions(currentVersion, effectiveMinAppVersion(manifest)) < 0
+
+    /** Bandingkan semver "x.y.z" secara numerik; bagian tak valid = 0. */
+    fun compareVersions(a: String, b: String): Int {
+        fun parts(version: String): List<Int> =
+            version.trim().removePrefix("v").split(".")
+                .map { it.takeWhile { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }
+        val left = parts(a)
+        val right = parts(b)
+        for (i in 0 until maxOf(left.size, right.size)) {
+            val diff = (left.getOrElse(i) { 0 }).compareTo(right.getOrElse(i) { 0 })
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
     fun encode(
         theme: SboardTheme,
         author: String = "",
@@ -85,7 +153,8 @@ object ThemePackageCodec {
         val manifest = ThemePackageManifest(
             formatVersion = CURRENT_FORMAT_VERSION,
             theme = theme,
-            author = author.trim()
+            author = author.trim(),
+            minAppVersion = requiredMinAppVersion(theme)
         )
         validateManifest(manifest)
         validateIcons(theme, icons)
@@ -290,6 +359,12 @@ object ThemePackageCodec {
         }
         if (manifest.author.length > 80 || manifest.author.any { it.isISOControl() }) {
             throw ThemePackageException("Data tema rusak: nama penulis tidak valid.")
+        }
+        val declared = manifest.minAppVersion.trim()
+        if (declared.isNotEmpty() &&
+            !Regex("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}").matches(declared)
+        ) {
+            throw ThemePackageException("Data tema rusak: versi aplikasi minimum tidak valid.")
         }
         validateTheme(manifest.theme)
     }
