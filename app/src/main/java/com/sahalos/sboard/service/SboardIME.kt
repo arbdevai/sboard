@@ -1226,7 +1226,11 @@ class SboardIME : InputMethodService(),
 
     private fun handleKeyLongClick(key: KeyModel) {
         triggerHaptic()
-        val symbol = key.secondaryLabel ?: return
+        // Tombol baris angka membawa superscript langsung sebagai
+        // secondaryLabel (v1.0.62); normalkan ke digit asal supaya jalur
+        // Ctrl/Alt terminal tetap berperilaku seperti angka normal.
+        val symbol = LongPressDigit.originalDigit(key.secondaryLabel)
+            ?: key.secondaryLabel ?: return
         val ic = currentInputConnection ?: return
         if (modifierState.isCtrlActive) {
             handleCtrlShortcut(symbol)

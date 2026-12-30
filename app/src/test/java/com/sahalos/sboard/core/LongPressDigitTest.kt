@@ -31,4 +31,21 @@ class LongPressDigitTest {
         assertNull(LongPressDigit.resolve(null, smallDigitsEnabled = true))
         assertNull(LongPressDigit.resolve(null, smallDigitsEnabled = false))
     }
+
+    @Test
+    fun numberRowSecondary_enabledIsSuperscript_disabledIsNull() {
+        assertEquals("²", LongPressDigit.numberRowSecondary("2", smallDigitsEnabled = true))
+        assertEquals("⁰", LongPressDigit.numberRowSecondary("0", smallDigitsEnabled = true))
+        assertNull(LongPressDigit.numberRowSecondary("2", smallDigitsEnabled = false))
+        assertNull(LongPressDigit.numberRowSecondary("q", smallDigitsEnabled = true))
+    }
+
+    @Test
+    fun originalDigit_reversesSuperscriptOnly() {
+        assertEquals("2", LongPressDigit.originalDigit("²"))
+        assertEquals("0", LongPressDigit.originalDigit("⁰"))
+        assertNull(LongPressDigit.originalDigit("2"))
+        assertNull(LongPressDigit.originalDigit("!"))
+        assertNull(LongPressDigit.originalDigit(null))
+    }
 }

@@ -192,12 +192,22 @@ object KeyLayoutProvider {
         }
     }
 
-    // Dedicated number row: digits only. The special characters that used
-    // to live here as long-press secondaries moved to the qwertyuiop row
-    // (see getQwertyRows), so this row no longer needs a shifted variant.
-    fun getNumberRow(): List<KeyModel> {
+    // Dedicated number row: ketuk = angka normal. Simbol tekan lama
+    // pindah ke baris qwertyuiop (lihat getQwertyRows). Sejak v1.0.62
+    // (opsi A) tekan lama tombol baris ini meng-commit angka kecil
+    // superscript bila saklar Angka Tekan Lama Kecil menyala; saklar
+    // mati = secondaryLabel null, tekan lama tidak menghasilkan apa-apa.
+    fun getNumberRow(smallLongPressDigitsEnabled: Boolean = true): List<KeyModel> {
         return listOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '0').map { num ->
-            KeyModel(num.code, num.toString(), null, 1.0f)
+            KeyModel(
+                num.code,
+                num.toString(),
+                LongPressDigit.numberRowSecondary(
+                    num.toString(),
+                    smallLongPressDigitsEnabled
+                ),
+                1.0f
+            )
         }
     }
 

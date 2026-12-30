@@ -11,6 +11,12 @@ package com.sahalos.sboard.core
  * Hanya secondaryLabel satu digit ASCII yang diubah. Simbol lain
  * (! @ # dan sebagainya) selalu diteruskan apa adanya, dan saklar mati
  * mengembalikan perilaku lama persis.
+ *
+ * v1.0.62 (opsi A pilihan user): layout baris angka khusus tidak punya
+ * slot tekan lama angka (label qwerty jadi simbol), jadi tombol baris
+ * angka sendiri yang membawa superscript sebagai secondaryLabel saat
+ * saklar menyala. Saklar mati = secondaryLabel null, tekan lama baris
+ * angka kembali tidak menghasilkan apa-apa seperti sebelumnya.
  */
 object LongPressDigit {
 
@@ -31,4 +37,14 @@ object LongPressDigit {
         if (secondaryLabel == null || !smallDigitsEnabled) return secondaryLabel
         return superscriptByDigit[secondaryLabel] ?: secondaryLabel
     }
+
+    /** Label tekan lama tombol baris angka khusus (v1.0.62 opsi A). */
+    fun numberRowSecondary(primaryLabel: String, smallDigitsEnabled: Boolean): String? {
+        if (!smallDigitsEnabled) return null
+        return superscriptByDigit[primaryLabel]
+    }
+
+    /** Digit ASCII asal dari superscript, untuk jalur Ctrl/Alt terminal. */
+    fun originalDigit(label: String?): String? =
+        superscriptByDigit.entries.firstOrNull { it.value == label }?.key
 }

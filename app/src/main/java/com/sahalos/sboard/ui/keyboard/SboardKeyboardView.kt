@@ -113,6 +113,7 @@ fun SboardKeyboardView(
     // recomposition rebuilt every row list and KeyModel copy.
     val rows = remember(
         isNumpadActive, isPhonepadActive, modifierState, enableNumberRow,
+        enableSmallLongPressDigits,
         isDecimalNumber, isSignedNumber, isNumericOverriddenToAlpha, isNumberPad, isPhonePad
     ) {
         when {
@@ -136,7 +137,7 @@ fun SboardKeyboardView(
                 qwerty
             }
             if (enableNumberRow) {
-                listOf(KeyLayoutProvider.getNumberRow()) + adjustedQwerty
+                listOf(KeyLayoutProvider.getNumberRow(enableSmallLongPressDigits)) + adjustedQwerty
             } else {
                 adjustedQwerty
             }

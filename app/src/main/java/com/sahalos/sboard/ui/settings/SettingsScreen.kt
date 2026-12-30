@@ -923,7 +923,7 @@ fun SettingsScreen(
 
                     SettingSwitchRow(
                         title = "Angka Tekan Lama Kecil",
-                        subtitle = "Tekan lama tombol huruf mengirim angka kecil (contoh: ²). Matikan untuk angka normal (2). Angka normal tetap ada di baris angka dan halaman ?123.",
+                        subtitle = "Tekan lama tombol huruf atau baris angka mengirim angka kecil (contoh: ²). Ketuk baris angka tetap angka normal (2). Matikan untuk angka normal di tombol huruf; baris angka kembali tanpa tekan lama.",
                         checked = enableSmallLongPressDigits,
                         onCheckedChange = { checked ->
                             coroutineScope.launch {

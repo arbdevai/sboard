@@ -30,8 +30,21 @@ class KeyLayoutProviderTest {
     }
 
     @Test
-    fun numberRow_isDigitsOnly() {
-        val row = KeyLayoutProvider.getNumberRow()
+    fun numberRow_tapIsNormalDigits_longPressIsSuperscriptWhenEnabled() {
+        val row = KeyLayoutProvider.getNumberRow(smallLongPressDigitsEnabled = true)
+        assertEquals(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+            row.map { it.primaryLabel }
+        )
+        assertEquals(
+            listOf("¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "⁰"),
+            row.map { it.secondaryLabel }
+        )
+    }
+
+    @Test
+    fun numberRow_switchOff_longPressDoesNothing() {
+        val row = KeyLayoutProvider.getNumberRow(smallLongPressDigitsEnabled = false)
         assertEquals(
             listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
             row.map { it.primaryLabel }
