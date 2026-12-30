@@ -2156,3 +2156,40 @@
       tidak berubah; (4) aplikasi lama (≤1.0.56) memberi peringatan
       minAppVersion saat memasang tema Pita; (5) update in-app dari
       v1.0.56; (6) legacy Android 5/J1 Ace.
+  - **Entri 65 — v1.0.58: perbaikan stiker spasi/backspace
+    (2026-12-30).**
+    - **Asal:** screenshot user sesudah memasang Pita Hitam/Pita Susu
+      dari galeri v1.0.57: semua stiker tampil kecuali kucing pita di
+      spasi (spasi hanya gradasi pink + teks "Sboard"). Audit
+      read-only membuktikan berkas tema + import/galeri benar
+      (`spaceIconAsset` terujuk, tersalin, ter-decode); akar di
+      render: cabang khusus `KeyType.SPACE` dan `KeyType.BACKSPACE`
+      di `SboardKeyboardView.kt` memanggil `KeyView` tanpa
+      `themeIconBitmaps` (default `emptyMap()`), sedangkan cabang
+      tombol biasa dan `SuggestionsBar` meneruskannya. Akibatnya
+      stiker tema ter-bundle di spasi/backspace mustahil tampil;
+      warna/gradasi per tombol tidak terpengaruh. Test v1.0.57 hanya
+      lapisan data (tidak ada test render Compose), jadi celah ini
+      lolos CI.
+    - **Perbaikan (Bag.1, remote `2955e29`, CI run 52701984630
+      success):** `themeIconBitmaps = themeIconBitmaps` pada kedua
+      pemanggilan `KeyView` cabang SPACE + BACKSPACE. Pemanggilan
+      `KeyView` lain di repo hanya cabang biasa (sudah benar);
+      pratinjau halaman Tema memakai `MiniKeyView` berbitmap sendiri
+      (sudah benar). Pagar CI baru
+      `.github/scripts/check_keyview_theme_bitmaps.py` di workflow:
+      gagal bila ada pemanggilan `KeyView(` di `ui/keyboard` tanpa
+      `themeIconBitmaps` dalam bloknya (definisi fungsi dan
+      `MiniKeyView` tidak kena); teruji lokal menangkap pola lama
+      (exit 1) dan meloloskan pola baru (exit 0). Gestur spasi/
+      backspace, tema lama, saran kata tidak berubah.
+    - **Rilis (Bag.2):** versionName 1.0.58, versionCode modern
+      10058, legacy 60058. Tema yang sudah terpasang sembuh sendiri
+      sesudah update (aset stiker sudah ada di folder tema), tanpa
+      pasang/unduh ulang.
+    - **Verifikasi user (pending):** update ke v1.0.58 -> (1) kucing
+      pita tampil di spasi Pita Hitam/Pita Susu tanpa pasang ulang
+      dan teks "Sboard" hilang saat ikon tampil; (2) gestur spasi
+      (glide/long-press) + repeat backspace tetap normal; (3) tema
+      lama tidak berubah; (4) update in-app dari v1.0.57; (5) legacy
+      Android 5/J1 Ace.
