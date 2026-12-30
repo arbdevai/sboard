@@ -95,6 +95,22 @@ class ThemePackageTest {
     }
 
     @Test
+    fun galleryFile_cyberMechaInDocsDecodesToBuiltInTheme() {
+        // Berkas siap unduh untuk galeri web harus valid menurut logika
+        // import aplikasi sendiri, bukan sekadar zip asal.
+        val candidates = listOf(
+            java.io.File("../docs/themes/Cyber-Mecha.sboardtheme"),
+            java.io.File("docs/themes/Cyber-Mecha.sboardtheme")
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: throw AssertionError("docs/themes/Cyber-Mecha.sboardtheme tidak ditemukan")
+        val decoded = ThemePackageCodec.decode(file.readBytes())
+        assertEquals(SboardTheme.CyberMecha, decoded.manifest.theme)
+        assertEquals("Sboard", decoded.manifest.author)
+        assertTrue(decoded.icons.isEmpty())
+    }
+
+    @Test
     fun suggestedFileName_usesThemeNameAndExtension() {
         assertEquals(
             "Cuaca-3D.sboardtheme",
