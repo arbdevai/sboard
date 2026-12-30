@@ -23,6 +23,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Pagar bug v1.0.57: cabang SPACE/BACKSPACE memanggil KeyView tanpa
+      # themeIconBitmaps -> stiker tema ter-bundle mustahil tampil.
+      - name: Guard KeyView theme bitmaps
+        run: python3 .github/scripts/check_keyview_theme_bitmaps.py .
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

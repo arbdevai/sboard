@@ -328,6 +328,7 @@ fun SboardKeyboardView(
                                         key = key,
                                         modifierState = modifierState,
                                         theme = theme,
+                                        themeIconBitmaps = themeIconBitmaps,
                                         modifier = Modifier.fillMaxSize(),
                                         onClick = null,
                                         onLongClick = null
@@ -364,6 +365,7 @@ fun SboardKeyboardView(
                                         key = key,
                                         modifierState = modifierState,
                                         theme = theme,
+                                        themeIconBitmaps = themeIconBitmaps,
                                         modifier = Modifier.fillMaxSize(),
                                         onClick = null,
                                         onLongClick = null
