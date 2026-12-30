@@ -2045,11 +2045,15 @@
       52688953012 success, catalog.json terverifikasi HTTP 200),
       Bag.2 galeri in-app (remote `bd93640`, CI run
       52689796079 success),
-      Bag.3 rilis ini (versionCode modern 10056, legacy 60056;
-      remote/CI/ukuran diisi commit docs penutup sesudah artefak
-      terverifikasi).
-    - **Artefak:** diisi commit docs penutup sesudah APK unduhan
-      release terverifikasi.
+      Bag.3 rilis ini (remote `0abc9c7`, CI run 52690690384
+      success, versionCode modern 10056, legacy 60056).
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.56 terbit (bukan draft), kedua APK ada, minSdk modern 29 /
+      legacy 21, versionCode 10056/60056, native-code arm64-v8a +
+      armeabi-v7a + x86_64 (ketiga .so di lib/armeabi-v7a/). Ukuran
+      vs v1.0.55: modern 4.108.371 byte (dari 4.075.603, +32.768),
+      legacy 2.143.533 byte (dari 2.126.974, +16.559). URL katalog
+      dan kedua berkas tema terverifikasi HTTP 200 sesudah rilis.
     - **Verifikasi user (pending):** update ke v1.0.56 -> (1) tombol
       Unduh tema lain membuka galeri di dalam aplikasi; (2) katalog +
       pratinjau termuat; (3) Pasang RGB Neon/Cyber Mecha langsung
