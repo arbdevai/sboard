@@ -2111,3 +2111,43 @@
     Versi aplikasi TIDAK dinaikkan di bagian ini; rilis v1.0.57
     bagian berikutnya. Belum terbukti di HP: tampilan akhir kedua
     tema sesudah rilis 1.0.57.
+  - **Entri 64 — v1.0.57: format tema generik + tema Pita Hitam/
+    Pita Susu (2026-12-30).**
+    - **Asal:** referensi keyboard kaca hitam-pink kawaii dari user
+      membuktikan tiga celah format v1.0.56: tidak ada stiker tombol
+      spasi, tombol fungsi berbagi satu warna tanpa ikon per tombol,
+      dan bilah saran tidak bisa dihias. User memilih kedua varian
+      tema (latar abu terang + pink susu) dan menyetujui perluasan
+      format generik, bukan code khusus tema.
+    - **Perluasan format (Bag.1, detail Entri 62):** `spaceIconAsset`
+      (stiker spasi menggantikan teks "Sboard" + awan),
+      label peran stabil tombol fungsi (`shift`/`backspace`/`sym`/
+      `emoji`/`enter`, alias `action`) di peta per tombol yang sudah
+      ada, dan `suggestionStripIcons` maks 12 yang hanya tampil saat
+      tidak ada saran kata dan tidak ada seleksi — saran kata tidak
+      pernah hilang atau berkurang. `minAppVersion` terhitung 1.0.57
+      dari tiap fitur baru; aplikasi lama memberi peringatan jelas
+      saat memasang tema yang memakainya, bukan render polos diam-
+      diam. Tema lama tetap versi minimum lamanya.
+    - **Tema galeri (Bag.2, detail Entri 63):** Pita Hitam
+      (269.182 byte) dan Pita Susu (269.171 byte), masing-masing
+      membundel 16 stiker, minAppVersion 1.0.57, bukan tema bawaan.
+      Katalog galeri kini 4 tema; pasang dari galeri di dalam
+      aplikasi atau galeri web, tanpa update APK berikutnya untuk
+      tema galeri baru.
+    - **Per bagian:** Bag.1 format generik (remote `7bad655` +
+      `27a89af`), Bag.2 tema Pita (remote `eebbba8`, CI run
+      52698203126 success, katalog + kedua berkas Pita terverifikasi
+      HTTP 200), Bag.3 rilis ini (versionCode modern 10057, legacy
+      60057; remote/CI/ukuran diisi commit docs penutup sesudah
+      artefak terverifikasi).
+    - **Artefak:** diisi commit docs penutup sesudah APK unduhan
+      release terverifikasi.
+    - **Verifikasi user (pending):** update ke v1.0.57 -> (1) pasang
+      Pita Hitam + Pita Susu dari galeri, tampilan akhir sesuai
+      referensi (kucing pita di spasi, strip stiker saat tidak ada
+      saran); (2) saran kata tetap muncul normal saat mengetik dan
+      strip tidak menimpanya; (3) tema lama (RGB Neon/Cyber Mecha)
+      tidak berubah; (4) aplikasi lama (≤1.0.56) memberi peringatan
+      minAppVersion saat memasang tema Pita; (5) update in-app dari
+      v1.0.56; (6) legacy Android 5/J1 Ace.
