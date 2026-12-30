@@ -39,8 +39,9 @@ memilih APK yang cocok dengan Android pengunjung).
   diekspor ke satu berkas JSON. Impor bersifat gabung (merge), bukan nimpa.
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
-- **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai
-  dan Cuaca 3D bergambar ikon cuaca clay di tiap tombol. Tema bisa diekspor
+- **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai,
+  Cuaca 3D bergambar ikon cuaca clay di tiap tombol, dan Cyber Mecha gaya
+  gaming (sudut tombol terpotong, WASD oranye, garis hazard). Tema bisa diekspor
   dan diimpor sebagai satu berkas `.sboardtheme` berisi data tema + ikon.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.

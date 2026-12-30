@@ -1823,3 +1823,50 @@
       jelas; (4) tema bawaan tidak ada tombol hapus, tema impor
       aktif bisa dihapus; (5) mengetik/saran kata tidak berubah;
       (6) update in-app dari v1.0.51 berhasil.
+
+  - **Entri 58 — v1.0.53: tema Cyber Mecha (2026-12-30).**
+    - **Keputusan user:** varian B Cyber Mecha dipilih dari empat
+      mockup tema gaming (RGB Neon, Cyber Mecha, Pixel Arcade,
+      Carbon Racing) sebagai tema pertama untuk galeri web tema yang
+      sedang disiapkan. Halaman galeri sendiri belum dibangun.
+    - **Field format baru (semua opsional, default = perilaku
+      lama):** `keyShape` ("rounded"/"clipped") + `keyClipSizeDp`
+      (sudut kanan-atas + kiri-bawah terpotong miring),
+      `accentKeyLabels` + `accentKeyTextColor` (tombol huruf dicat
+      warna aksen penuh, mis. WASD), `actionKeyColor` (warna khusus
+      enter; 0 = `keyActionColor` lama), `topStripeStyle`
+      (""/"hazard") + `topStripeColor`/`topStripeAltColor`/
+      `topStripeHeightDp` (garis miring dua warna di tepi atas
+      keyboard), `highlightMiddleSuggestion` (saran tengah warna
+      aksen). Render membaca data tema, tidak ada cek id tema.
+      Kompatibilitas mundur: berkas formatVersion 1 lama tanpa field
+      baru tetap ter-import dan tampil sama (default lama); aplikasi
+      lama mengabaikan field baru saat import (field asing diabaikan),
+      tema tampil tanpa efek baru. Validasi import menolak
+      `keyShape`/`topStripeStyle` tak dikenal dan nilai di luar batas.
+    - **Tema bawaan Cyber Mecha** (`cyber_mecha`): latar gunmetal
+      #14161C, tombol #232833, fungsi #1A1E28, teks #E8EEF7,
+      aksen oranye #FF7A1A, clip 7dp, WASD oranye teks gelap, enter
+      oranye, hazard stripe 5dp, saran tengah oranye. Tiga tema
+      bawaan lama tidak berubah tampilannya. Efek statis, tidak ada
+      biaya per ketikan.
+    - **Berkas siap unduh:** `docs/themes/Cyber-Mecha.sboardtheme`
+      (556 byte, format persis export aplikasi: ZIP + theme.json
+      formatVersion 1, author "Sboard", tanpa ikon) +
+      pratinjau `docs/themes/cyber-mecha.png`, disajikan GitHub
+      Pages di https://arbdevai.github.io/sboard/themes/Cyber-Mecha.sboardtheme
+      (terverifikasi HTTP 200 sesudah push Bagian 2). Unit test
+      membaca berkas itu dengan logika import aplikasi dan
+      membuktikan isinya identik dengan tema bawaan Cyber Mecha.
+    - **Per bagian:** Bag.1 format + render + tema bawaan (remote
+      `c96c026`, CI run 52649676415 GAGAL: `GenericShape` diimpor
+      dari `ui.graphics`, yang benar `foundation.shape`; fix remote
+      `bd6ac3d`, CI hijau), Bag.2 berkas tema + pratinjau + test
+      berkas galeri (remote `ac68dd8`, CI run 52650485906 success),
+      Bag.3 rilis ini (versionCode modern 10053, legacy 60053).
+    - **Verifikasi user (pending):** update ke v1.0.53 -> (1) tema
+      Cyber Mecha tampil seperti mockup (clip, WASD oranye, hazard
+      stripe, saran tengah oranye); (2) export lalu import lagi
+      bolak-balik identik; (3) tema lama tidak berubah; (4) unduh
+      berkas dari URL galeri lalu import berhasil; (5) update
+      in-app dari v1.0.52; (6) legacy Android 5/J1 Ace.
