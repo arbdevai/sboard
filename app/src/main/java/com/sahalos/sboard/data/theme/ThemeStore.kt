@@ -312,11 +312,15 @@ object ThemeStore {
     ): ThemeIconData? {
         val directory = installedTheme.directory
         if (directory != null) {
-            val file = iconFile(directory, assetName) ?: return null
-            return ThemeIconData(
-                extension = file.extension.lowercase(),
-                bytes = file.readBytes()
-            )
+            val file = iconFile(directory, assetName)
+            if (file != null) {
+                return ThemeIconData(
+                    extension = file.extension.lowercase(),
+                    bytes = file.readBytes()
+                )
+            }
+            // Hybrid: tema impor yang merujuk aset bawaan APK tidak punya
+            // berkas di foldernya; export mengambilnya dari resources.
         }
         return BuiltInThemeAssets.read(context, assetName)
     }

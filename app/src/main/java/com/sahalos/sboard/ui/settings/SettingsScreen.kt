@@ -13,12 +13,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,10 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -98,9 +94,6 @@ import com.sahalos.sboard.data.theme.ThemePackageCodec
 import com.sahalos.sboard.data.theme.ThemeStore
 import com.sahalos.sboard.data.UpdateUiState
 import com.sahalos.sboard.model.SboardTheme
-import com.sahalos.sboard.ui.keyboard.gradientBrush
-import com.sahalos.sboard.ui.keyboard.themeAssetRes
-import com.sahalos.sboard.ui.keyboard.themeKeyShape
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -159,7 +152,8 @@ fun SettingsScreen(
     var themeFileStatus by remember { mutableStateOf<String?>(null) }
     var pendingThemeExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingThemeImport by remember { mutableStateOf<DecodedThemePackage?>(null) }
-    var showDeleteThemeDialog by remember { mutableStateOf(false) }
+    var pendingDeleteTheme by remember { mutableStateOf<InstalledTheme?>(null) }
+    var showThemePage by rememberSaveable { mutableStateOf(false) }
     var crashCount by remember { mutableStateOf(0) }
     var crashEntries by remember { mutableStateOf<List<CrashEntry>>(emptyList()) }
 
@@ -188,10 +182,12 @@ fun SettingsScreen(
         result.onSuccess { decoded ->
             pendingThemeImport = decoded
             selectedCategoryId = SettingsCategory.DISPLAY.id
+            showThemePage = true
             themeFileStatus = null
         }.onFailure { error ->
             pendingThemeImport = null
             selectedCategoryId = SettingsCategory.DISPLAY.id
+            showThemePage = true
             themeFileStatus = "Gagal mengimpor tema: ${error.message ?: "berkas tidak valid"}"
             Toast.makeText(context, themeFileStatus, Toast.LENGTH_LONG).show()
         }
@@ -259,6 +255,42 @@ fun SettingsScreen(
         }
     }
 
+    // Ekspor tema mana pun dari kartu halaman Tema (v1.0.55), bukan hanya
+    // tema aktif. Nama berkas dari nama tema; tema impor mempertahankan
+    // id/nama asli lewat originalTheme di ThemeStore.exportPackage.
+    fun exportTheme(installedTheme: InstalledTheme) {
+        coroutineScope.launch {
+            val result = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    ThemeStore.exportPackage(context, installedTheme)
+                }
+                pendingThemeExportBytes = bytes
+                ThemePackageCodec.suggestedFileName(installedTheme.originalTheme)
+            }
+            result.onSuccess { fileName ->
+                themeExportLauncher.launch(fileName)
+            }.onFailure { error ->
+                pendingThemeExportBytes = null
+                themeFileStatus = "Gagal mengekspor tema: ${error.message}"
+                Toast.makeText(context, themeFileStatus, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun openThemeGallery() {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(THEME_GALLERY_URL)
+        )
+        runCatching { context.startActivity(intent) }.onFailure {
+            Toast.makeText(
+                context,
+                "Tidak ada browser untuk membuka galeri tema.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     val themeImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -289,8 +321,12 @@ fun SettingsScreen(
     }
 
     // Tombol kembali sistem: dari halaman kategori kembali ke daftar.
-    BackHandler(enabled = selectedCategory != null) {
+    BackHandler(enabled = selectedCategory != null && !showThemePage) {
         selectedCategoryId = null
+    }
+    // Dari halaman Tema kembali ke Tampilan & Tata Letak.
+    BackHandler(enabled = showThemePage) {
+        showThemePage = false
     }
 
     // IME Dynamic Status on Lifecycle ON_RESUME
@@ -329,12 +365,18 @@ fun SettingsScreen(
                 title = {
                     Column {
                         Text(
-                            text = selectedCategory?.title ?: "Pengaturan Sboard",
+                            text = if (showThemePage) {
+                                "Tema Keyboard"
+                            } else {
+                                selectedCategory?.title ?: "Pengaturan Sboard"
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp
                         )
                         Text(
-                            text = if (selectedCategory == null) {
+                            text = if (showThemePage) {
+                                "Pilih tampilan keyboard"
+                            } else if (selectedCategory == null) {
                                 "v${BuildConfig.VERSION_NAME} • Sahal Board"
                             } else {
                                 selectedCategory.subtitle
@@ -355,6 +397,25 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
+        if (showThemePage) {
+            ThemePage(
+                installedThemes = installedThemes,
+                activeThemeId = themeId,
+                status = themeFileStatus,
+                onApplyTheme = { installedTheme ->
+                    coroutineScope.launch {
+                        preferences.setThemeId(installedTheme.theme.id)
+                    }
+                },
+                onImportTheme = { themeImportLauncher.launch(arrayOf("*/*")) },
+                onDownloadThemes = { openThemeGallery() },
+                onExportTheme = { installedTheme -> exportTheme(installedTheme) },
+                onDeleteTheme = { installedTheme -> pendingDeleteTheme = installedTheme },
+                modifier = modifier
+                    .padding(innerPadding)
+                    .imePadding()
+            )
+        } else {
         Column(
             modifier = modifier
                 .fillMaxSize()
@@ -522,120 +583,45 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Theme Horizontal Selector
-                    Column {
-                        Text(
-                            text = "Tema Keyboard",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = "Pilih palet visual yang nyaman di mata.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            installedThemes.forEach { installedTheme ->
-                                val itemTheme = installedTheme.theme
-                                val isSelected = itemTheme.id == themeId
-                                ThemePreviewCard(
-                                    installedTheme = installedTheme,
-                                    isSelected = isSelected,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            preferences.setThemeId(itemTheme.id)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Berkas Tema",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        )
-                        Text(
-                            text = "Tema bisa disimpan jadi satu berkas .sboardtheme berisi data tema dan ikonnya, lalu dipasang lagi di HP ini atau HP lain.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    themeImportLauncher.launch(arrayOf("*/*"))
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("Impor tema", fontSize = 13.sp)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        val result = runCatching {
-                                            val (activeTheme, bytes) = withContext(Dispatchers.IO) {
-                                                val found = ThemeStore.findTheme(context, themeId)
-                                                    ?: ThemeStore.builtInThemes().first()
-                                                found to ThemeStore.exportPackage(context, found)
-                                            }
-                                            pendingThemeExportBytes = bytes
-                                            ThemePackageCodec.suggestedFileName(activeTheme.originalTheme)
-                                        }
-                                        result.onSuccess { fileName ->
-                                            themeExportLauncher.launch(fileName)
-                                        }.onFailure { error ->
-                                            pendingThemeExportBytes = null
-                                            themeFileStatus = "Gagal mengekspor tema: ${error.message}"
-                                            Toast.makeText(
-                                                context,
-                                                themeFileStatus,
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("Ekspor tema aktif", fontSize = 13.sp)
-                            }
-                        }
-                        val activeInstalledTheme = installedThemes
-                            .firstOrNull { it.theme.id == themeId }
-                        if (activeInstalledTheme != null && !activeInstalledTheme.isBuiltIn) {
-                            OutlinedButton(
-                                onClick = { showDeleteThemeDialog = true },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) {
-                                Text("Hapus tema impor aktif", fontSize = 13.sp)
-                            }
-                        }
-                        themeFileStatus?.let { status ->
+                    // Entri halaman Tema (v1.0.55): grid kartu pratinjau
+                    // menggantikan kartu geser horizontal + seksi Berkas
+                    // Tema lama. Impor/ekspor/hapus ada di halaman Tema.
+                    val activeThemeName = installedThemes
+                        .firstOrNull { it.theme.id == themeId }?.theme?.name
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showThemePage = true }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = status,
+                                text = "Tema Keyboard",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                text = if (activeThemeName != null) {
+                                    "Sedang dipakai: $activeThemeName"
+                                } else {
+                                    "Pilih tampilan keyboard"
+                                },
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_next),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     // Keyboard Height Slider — mengedit nilai orientasi aktif
                     // (putar HP untuk mengedit Potret/Lanskap secara terpisah).
@@ -1277,6 +1263,7 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
+        }
 
         pendingThemeImport?.let { decoded ->
             val importTheme = decoded.manifest.theme
@@ -1382,10 +1369,10 @@ fun SettingsScreen(
             )
         }
 
-        if (showDeleteThemeDialog) {
-            val activeInstalledTheme = installedThemes.firstOrNull { it.theme.id == themeId }
+        pendingDeleteTheme?.let { themeToDelete ->
+            val deletingActive = themeToDelete.theme.id == themeId
             AlertDialog(
-                onDismissRequest = { showDeleteThemeDialog = false },
+                onDismissRequest = { pendingDeleteTheme = null },
                 modifier = Modifier.settingsOutlineBorder(RoundedCornerShape(28.dp)),
                 containerColor = settingsSurface(),
                 shape = RoundedCornerShape(28.dp),
@@ -1398,7 +1385,14 @@ fun SettingsScreen(
                 },
                 text = {
                     Text(
-                        text = "Tema ${activeInstalledTheme?.theme?.name ?: ""} akan dihapus dari HP ini dan keyboard kembali ke OLED Black. Berkas .sboardtheme yang sudah diekspor tidak ikut terhapus.",
+                        text = if (deletingActive) {
+                            "Tema ${themeToDelete.theme.name} sedang dipakai dan akan " +
+                                "dihapus dari HP ini. Keyboard kembali ke OLED Black. " +
+                                "Berkas .sboardtheme yang sudah diekspor tidak ikut terhapus."
+                        } else {
+                            "Tema ${themeToDelete.theme.name} akan dihapus dari HP ini. " +
+                                "Berkas .sboardtheme yang sudah diekspor tidak ikut terhapus."
+                        },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1406,9 +1400,8 @@ fun SettingsScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            val themeToDelete = activeInstalledTheme
-                            showDeleteThemeDialog = false
-                            if (themeToDelete != null && !themeToDelete.isBuiltIn) {
+                            pendingDeleteTheme = null
+                            if (!themeToDelete.isBuiltIn) {
                                 coroutineScope.launch {
                                     val result = runCatching {
                                         val deleted = withContext(Dispatchers.IO) {
@@ -1418,7 +1411,9 @@ fun SettingsScreen(
                                             )
                                         }
                                         if (!deleted) error("Tema tidak ditemukan atau tidak bisa dihapus.")
-                                        preferences.setThemeId(SboardTheme.OledBlack.id)
+                                        if (deletingActive) {
+                                            preferences.setThemeId(SboardTheme.OledBlack.id)
+                                        }
                                         refreshInstalledThemes()
                                     }
                                     themeFileStatus = if (result.isSuccess) {
@@ -1444,7 +1439,7 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     OutlinedButton(
-                        onClick = { showDeleteThemeDialog = false },
+                        onClick = { pendingDeleteTheme = null },
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text("Batal")
@@ -1594,133 +1589,6 @@ internal fun SettingSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
-    }
-}
-
-@Composable
-private fun ThemePreviewCard(
-    installedTheme: InstalledTheme,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val theme = installedTheme.theme
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-    var previewBitmap by remember(installedTheme.theme.id, installedTheme.sourceHash) {
-        mutableStateOf<ImageBitmap?>(null)
-    }
-    LaunchedEffect(installedTheme.theme.id, installedTheme.sourceHash) {
-        if (!installedTheme.isBuiltIn) {
-            previewBitmap = withContext(Dispatchers.IO) {
-                ThemeStore.loadPreviewIconBitmap(installedTheme)
-            }
-        }
-    }
-
-    Card(
-        modifier = Modifier
-            .width(130.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(2.dp, borderColor, RoundedCornerShape(12.dp))
-            .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(theme.backgroundColor))
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Theme Visual Swatches
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Key surface sample (ikon tema bergambar bila ada)
-                val previewIconRes = theme.keyIconMap["q"]?.let { themeAssetRes(it) }
-                val previewBrush = gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
-                val previewDensity = LocalDensity.current
-                val previewShape = if (theme.keyShape == "clipped") {
-                    themeKeyShape(theme, with(previewDensity) { 4.dp.toPx() })
-                } else {
-                    RoundedCornerShape(6.dp)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(previewShape)
-                        .then(
-                            if (previewBrush != null) Modifier.background(previewBrush)
-                            else Modifier.background(
-                            if ("a" in theme.accentKeyLabels.map { it.lowercase() }) {
-                                Color(theme.accentColor)
-                            } else {
-                                Color(theme.keyBackgroundColor)
-                            }
-                        )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (previewBitmap != null) {
-                        Image(
-                            bitmap = previewBitmap!!,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    } else if (previewIconRes != null) {
-                        Image(
-                            painter = painterResource(id = previewIconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    } else {
-                        Text(
-                            text = "A",
-                            fontSize = 11.sp,
-                            color = if ("a" in theme.accentKeyLabels.map { it.lowercase() } &&
-                                theme.accentKeyTextColor != 0L
-                            ) {
-                                Color(theme.accentKeyTextColor)
-                            } else {
-                                Color(theme.keyTextColor)
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Accent dot
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(Color(theme.accentColor))
-                )
-            }
-
-            Text(
-                text = theme.name,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = Color(theme.keyTextColor)
-            )
-
-            Text(
-                text = if (installedTheme.isBuiltIn) "Bawaan" else "Impor",
-                fontSize = 10.sp,
-                color = Color(theme.keySecondaryTextColor)
-            )
-
-            if (isSelected) {
-                Text(
-                    text = "✓ Aktif",
-                    fontSize = 10.sp,
-                    color = Color(theme.accentColor),
-                    fontWeight = FontWeight.Bold
-                )
-            } else {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
     }
 }
 
