@@ -129,6 +129,7 @@ fun SettingsScreen(
     val heightRatio = if (isSettingsLandscape) heightRatioLandscape else heightRatioPortrait
     val longPressDelay by preferences.longPressDelayMs.collectAsStateWithLifecycle(initialValue = 300L)
     val enableLongPressSymbols by preferences.enableLongPressSymbols.collectAsStateWithLifecycle(initialValue = true)
+    val enableSmallLongPressDigits by preferences.enableSmallLongPressDigits.collectAsStateWithLifecycle(initialValue = true)
     val enableVibration by preferences.enableVibration.collectAsStateWithLifecycle(initialValue = true)
     val vibrationStrength by preferences.vibrationStrength.collectAsStateWithLifecycle(initialValue = VibrationStrength.DEFAULT)
     val themeId by preferences.themeId.collectAsStateWithLifecycle(initialValue = "oled_black")
@@ -916,6 +917,17 @@ fun SettingsScreen(
                         onCheckedChange = { checked ->
                             coroutineScope.launch {
                                 preferences.setEnableLongPressSymbols(checked)
+                            }
+                        }
+                    )
+
+                    SettingSwitchRow(
+                        title = "Angka Tekan Lama Kecil",
+                        subtitle = "Tekan lama tombol huruf mengirim angka kecil (contoh: ²). Matikan untuk angka normal (2). Angka normal tetap ada di baris angka dan halaman ?123.",
+                        checked = enableSmallLongPressDigits,
+                        onCheckedChange = { checked ->
+                            coroutineScope.launch {
+                                preferences.setEnableSmallLongPressDigits(checked)
                             }
                         }
                     )

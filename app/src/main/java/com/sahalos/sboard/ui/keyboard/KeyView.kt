@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sahalos.sboard.R
+import com.sahalos.sboard.core.LongPressDigit
 import com.sahalos.sboard.data.theme.BuiltInThemeAssets
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
@@ -70,6 +71,7 @@ fun KeyView(
     actionImeLabel: String? = null,
     actionIconRes: Int = R.drawable.ic_enter,
     enableKeyPopup: Boolean = true,
+    enableSmallLongPressDigits: Boolean = true,
     isTopRow: Boolean = false,
     popupHorizontalOffset: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier,
@@ -79,6 +81,12 @@ fun KeyView(
     rolloverController: KeyRolloverController? = null,
     longPressDelayMs: Long = 300L
 ) {
+    // Label sekunder yang ditampilkan harus sama dengan karakter yang
+    // di-commit saat tekan lama (superscript bila saklar menyala).
+    val displayedSecondaryLabel = LongPressDigit.resolve(
+        key.secondaryLabel,
+        enableSmallLongPressDigits
+    )
     var isGesturePressed by remember { mutableStateOf(false) }
     var isLongPressed by remember { mutableStateOf(false) }
 
@@ -437,9 +445,9 @@ fun KeyView(
             }
 
             // Secondary label on top-right (e.g. symbols / numbers)
-            if (keyIconRes == null && keyIconBitmap == null && !key.secondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
+            if (keyIconRes == null && keyIconBitmap == null && !displayedSecondaryLabel.isNullOrEmpty() && key.type == KeyType.CHARACTER) {
                 Text(
-                    text = key.secondaryLabel,
+                    text = displayedSecondaryLabel,
                     color = if (isAccentKey && theme.accentKeyTextColor != 0L) {
                         Color(theme.accentKeyTextColor).copy(alpha = 0.8f)
                     } else {
@@ -586,7 +594,7 @@ fun KeyView(
 
             FloatingKeyBubble(
                 label = popupChar,
-                secondaryLabel = key.secondaryLabel,
+                secondaryLabel = displayedSecondaryLabel,
                 isLongPressed = isLongPressed,
                 theme = theme,
                 bubbleHeight = bubbleHeight,

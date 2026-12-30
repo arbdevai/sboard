@@ -17,6 +17,7 @@ class BackupDataTest {
                 bottomPaddingDp = 4,
                 bottomPaddingDpLandscape = 2,
                 themeId = "oled_black",
+                smallLongPressDigits = false,
                 keyboardBackgroundOpacityPercent = 80,
                 keyboardBackgroundKeyTransparencyPercent = 35,
                 keyboardBackgroundDimPercent = 25,

@@ -57,6 +57,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.sahalos.sboard.MainActivity
 import com.sahalos.sboard.R
 import com.sahalos.sboard.clipboard.SboardClipboardManager
+import com.sahalos.sboard.core.LongPressDigit
 import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.core.TextEditUtils
 import com.sahalos.sboard.data.CrashLogManager
@@ -193,6 +194,7 @@ class SboardIME : InputMethodService(),
     private var currentActionId by mutableStateOf(EditorInfo.IME_ACTION_UNSPECIFIED)
 
     private var enableVibration = true
+    private var enableSmallLongPressDigits = true
     private var vibrationStrength = com.sahalos.sboard.data.VibrationStrength.DEFAULT
     private var enablePassiveSuggestions = true
     private var isPasswordField = false
@@ -243,6 +245,12 @@ class SboardIME : InputMethodService(),
 
         serviceScope.launch {
             preferences.vibrationStrength.collect { vibrationStrength = it }
+        }
+
+        serviceScope.launch {
+            preferences.enableSmallLongPressDigits.collect {
+                enableSmallLongPressDigits = it
+            }
         }
 
         serviceScope.launch {
@@ -337,6 +345,7 @@ class SboardIME : InputMethodService(),
                 val bottomPadding = if (isLandscape) bottomPaddingLandscape else bottomPaddingPortrait
                 val heightRatio = if (isLandscape) heightRatioLandscape else heightRatioPortrait
                 val enableLongPressSymbols by preferences.enableLongPressSymbols.collectAsStateWithLifecycle(initialValue = true)
+                val enableSmallLongPressDigits by preferences.enableSmallLongPressDigits.collectAsStateWithLifecycle(initialValue = true)
                 val enableKeyPopup by preferences.enableKeyPopupPreview.collectAsStateWithLifecycle(initialValue = true)
                 val enableNumberRow by preferences.enableNumberRow.collectAsStateWithLifecycle(initialValue = true)
                 val themeId by preferences.themeId.collectAsStateWithLifecycle(initialValue = "oled_black")
@@ -432,6 +441,7 @@ class SboardIME : InputMethodService(),
                                 bottomPaddingDp = bottomPadding,
                                 keyboardHeightRatio = heightRatio,
                                 enableLongPressSymbols = enableLongPressSymbols,
+                                enableSmallLongPressDigits = enableSmallLongPressDigits,
                                 enableKeyPopup = enableKeyPopup,
                                 enableNumberRow = enableNumberRow,
                                 isNumberPad = isNumberPadField,
@@ -594,6 +604,7 @@ class SboardIME : InputMethodService(),
                                     bottomPaddingDp = bottomPadding,
                                     keyboardHeightRatio = heightRatio,
                                     enableLongPressSymbols = enableLongPressSymbols,
+                                    enableSmallLongPressDigits = enableSmallLongPressDigits,
                                     enableKeyPopup = enableKeyPopup,
                                     actionImeLabel = "Selesai",
                                     actionIconRes = R.drawable.ic_enter,
@@ -670,6 +681,7 @@ class SboardIME : InputMethodService(),
                                     bottomPaddingDp = previewBottomPaddingDp,
                                     keyboardHeightRatio = previewHeightRatio,
                                     enableLongPressSymbols = enableLongPressSymbols,
+                                    enableSmallLongPressDigits = enableSmallLongPressDigits,
                                     enableKeyPopup = false,
                                     actionImeLabel = currentActionLabel,
                                     actionIconRes = currentActionIcon,
@@ -1227,7 +1239,12 @@ class SboardIME : InputMethodService(),
             if (!modifierState.isAltLocked) modifierState = modifierState.copy(isAltActive = false)
             return
         }
-        ic.commitText(symbol, 1)
+        // Jalur normal: digit sekunder menjadi superscript kecil bila
+        // saklar menyala (¹ ² ³). Ctrl/Alt di atas sengaja tetap memakai
+        // simbol asli supaya shortcut terminal tidak berubah.
+        val committed = LongPressDigit.resolve(symbol, enableSmallLongPressDigits)
+            ?: symbol
+        ic.commitText(committed, 1)
         currentComposingWord = ""
         currentSuggestions = emptyList()
         if (modifierState.isShifted && !modifierState.isCapsLock) {

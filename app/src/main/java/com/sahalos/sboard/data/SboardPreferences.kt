@@ -28,6 +28,7 @@ class SboardPreferences(private val context: Context) {
         val KEY_KEYBOARD_HEIGHT_LANDSCAPE = floatPreferencesKey("keyboard_height_ratio_landscape")
         val KEY_LONG_PRESS_DELAY = longPreferencesKey("long_press_delay_ms")
         val KEY_LONG_PRESS_SYMBOLS = booleanPreferencesKey("long_press_symbols")
+        val KEY_SMALL_LONG_PRESS_DIGITS = booleanPreferencesKey("small_long_press_digits")
         val KEY_VIBRATION = booleanPreferencesKey("enable_vibration")
         val KEY_VIBRATION_STRENGTH = intPreferencesKey("vibration_strength")
         val KEY_THEME_ID = stringPreferencesKey("theme_id")
@@ -91,6 +92,13 @@ class SboardPreferences(private val context: Context) {
 
     val enableLongPressSymbols: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_LONG_PRESS_SYMBOLS] ?: backupPrefs.getBoolean("long_press_symbols", true)
+    }
+
+    // Default menyala (v1.0.61): angka tekan lama terkirim superscript
+    // kecil (²), sesuai klarifikasi user. Matikan untuk angka normal (2).
+    val enableSmallLongPressDigits: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SMALL_LONG_PRESS_DIGITS]
+            ?: backupPrefs.getBoolean("small_long_press_digits", true)
     }
 
     val enableVibration: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -197,6 +205,11 @@ class SboardPreferences(private val context: Context) {
     suspend fun setEnableLongPressSymbols(enabled: Boolean) {
         backupPrefs.edit().putBoolean("long_press_symbols", enabled).apply()
         context.dataStore.edit { it[KEY_LONG_PRESS_SYMBOLS] = enabled }
+    }
+
+    suspend fun setEnableSmallLongPressDigits(enabled: Boolean) {
+        backupPrefs.edit().putBoolean("small_long_press_digits", enabled).apply()
+        context.dataStore.edit { it[KEY_SMALL_LONG_PRESS_DIGITS] = enabled }
     }
 
     suspend fun setEnableVibration(enabled: Boolean) {

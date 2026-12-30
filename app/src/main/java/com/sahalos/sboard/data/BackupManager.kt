@@ -48,6 +48,9 @@ data class BackupSettings(
     val bottomPaddingDpLandscape: Int? = null,
     val longPressDelayMs: Long = 300L,
     val longPressSymbols: Boolean = true,
+    // Null = cadangan lama sebelum angka tekan lama kecil (v1.0.61),
+    // jangan ubah nilai sekarang saat memulihkan cadangan lama.
+    val smallLongPressDigits: Boolean? = null,
     val enableVibration: Boolean = true,
     // Null = cadangan lama sebelum pilihan kekuatan getar (v1.0.60),
     // jangan ubah nilai sekarang saat memulihkan cadangan lama.
@@ -118,6 +121,7 @@ object BackupManager {
             bottomPaddingDpLandscape = preferences.bottomPaddingLandscape.first(),
             longPressDelayMs = preferences.longPressDelayMs.first(),
             longPressSymbols = preferences.enableLongPressSymbols.first(),
+            smallLongPressDigits = preferences.enableSmallLongPressDigits.first(),
             enableVibration = preferences.enableVibration.first(),
             vibrationStrength = preferences.vibrationStrength.first(),
             themeId = preferences.themeId.first(),
@@ -177,6 +181,9 @@ object BackupManager {
         }
         preferences.setLongPressDelayMs(s.longPressDelayMs)
         preferences.setEnableLongPressSymbols(s.longPressSymbols)
+        if (s.smallLongPressDigits != null) {
+            preferences.setEnableSmallLongPressDigits(s.smallLongPressDigits)
+        }
         preferences.setEnableVibration(s.enableVibration)
         if (s.vibrationStrength != null) {
             preferences.setVibrationStrength(s.vibrationStrength)
