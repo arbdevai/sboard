@@ -2247,3 +2247,50 @@
       asli; (4) mengetik + saran kata tidak delay/berkurang;
       (5) gambar besar dan foto rotasi EXIF tampil benar;
       (6) legacy Android 5/J1 Ace.
+  - **Entri 67 — v1.0.60: getar terasa + pratinjau tekan lama besar
+    (2026-12-30).**
+    - **Asal:** adik user memakai Sboard dan mengeluh tidak ada
+      getar saat tombol ditekan serta angka tekan lama kecil.
+      User memilih dua ini dikerjakan sebelum terjemahan.
+    - **Temuan audit:** keduanya sebenarnya sudah ada. Getar
+      default menyala dengan saklar di Pengetikan & Gestur, tetapi
+      hanya 18 ms amplitudo bawaan sistem tanpa pilihan kekuatan,
+      sehingga di banyak HP nyaris tidak terasa. Gelembung
+      pratinjau (Key Popup) default menyala, tetapi hanya 44 dp
+      dengan font 24/21 sp, label angka sekunder di tombol 9 sp
+      alpha 0,7, dan angka tekan lama di gelembung memakai warna
+      aksen yang kontrasnya tergantung tema. Perbaikan menyesuaikan
+      data ini, bukan membangun dobel.
+    - **Getar (Bag.1, remote `ee9e6e6`, CI run 52742567926
+      success):** pilihan kekuatan Lembut/Sedang/Kuat
+      (12/25/40 ms, amplitudo 80/170/255 di API 26+ beramplitudo;
+      legacy API 21-22 memakai durasi saja). Default Sedang:
+      pengguna baru langsung merasakan tanpa menggali pengaturan,
+      pengguna lama tidak melonjak jauh dari 18 ms lama. Saklar
+      mati tetap mati total; repeat backspace tetap tanpa getar.
+      Memilih kekuatan di Pengaturan memutar contoh getar.
+      Kekuatan ikut backup JSON; cadangan lama tanpa field ini
+      tidak mengubah nilai sekarang.
+    - **Pratinjau (Bag.2, remote `0b71b3a`, CI run 52743526265
+      success):** gelembung
+      diperbesar ke 58 dp lebar, tinggi 60 dp (baris atas 52 dp),
+      font 32/28 sp; angka/simbol tekan lama tampil paling besar
+      dengan warna teks tema (kontras pasti, bukan aksen), huruf
+      aslinya kecil di sudut. Label sekunder di tombol 9 -> 11 sp
+      semibold lebih pekat. Latar gelembung dibuat nyaris pekat
+      supaya tema kaca/latar pribadi tidak menenggelamkan huruf.
+      Gelembung tombol paling tepi digeser 14 dp ke dalam supaya
+      tidak terpotong tepi layar. Perilaku commit dan tekan lama
+      tidak berubah; saklar Key Popup yang sudah ada tetap
+      mengendalikan gelembung.
+    - **Rilis (Bag.3):** versionName 1.0.60, versionCode modern
+      10060, legacy 60060. Landing menambah kartu fitur getar +
+      pratinjau besar (ikon SVG, tanpa emoji).
+    - **Verifikasi user (pending):** update ke v1.0.60 ->
+      (1) getar Sedang terasa pas, Lembut/Kuat beda nyata, contoh
+      di Pengaturan bunyi, saklar mati benar-benar diam;
+      (2) tekan lama tombol huruf: angka tampil besar terbaca
+      sebelum jari lepas, termasuk baris atas dan tombol tepi;
+      (3) mengetik cepat tidak terganggu gelembung/getar;
+      (4) tema Pita/Salju + latar kustom tetap terbaca;
+      (5) legacy Android 5/J1 Ace.
