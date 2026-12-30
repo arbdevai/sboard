@@ -1918,3 +1918,31 @@
       gradasi) HANYA sebagai berkas unduhan, bukan tema bawaan,
       tanpa code khusus. Unit test men-decode berkasnya dengan
       logika import aplikasi.
+    - **Per bagian:** Bag.1 minAppVersion + peringatan (remote
+      `b6e17cc`, CI run 52677786799 success), Bag.2 efek generik +
+      hybrid + berkas RGB Neon (remote `6756b9e`, CI run
+      52678856769 GAGAL di unit test lama
+      decode_missingReferencedIconIsRejected yang bertentangan
+      dengan hybrid; test diperbaiki, fix remote `11f6e80`, CI run
+      52679191537 success), Bag.3 rilis ini (remote `7575d39`, CI
+      run 52679917597 success, versionCode modern 10054, legacy
+      60054).
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.54 terbit (bukan draft), kedua APK ada, minSdk modern
+      29 / legacy 21, versionCode 10054 / 60054, native-code
+      arm64-v8a + armeabi-v7a + x86_64 (ketiga .so di
+      lib/armeabi-v7a/). Ukuran vs v1.0.53: modern 4.042.835 byte
+      (dari 4.026.451, +16.384), legacy 2.111.713 byte (dari
+      2.104.152, +7.561). Kedua berkas tema di GitHub Pages
+      terverifikasi HTTP 200: themes/Cyber-Mecha.sboardtheme dan
+      themes/RGB-Neon.sboardtheme.
+    - **Verifikasi user (pending):** update ke v1.0.54 -> (1) unduh
+      RGB-Neon.sboardtheme dari URL galeri lalu import: tampil neon
+      penuh (garis gradasi, glow, WASD + enter gradasi) padahal
+      bukan tema bawaan; (2) tema lama tidak berubah; (3)
+      peringatan versi: aplikasi sudah paling baru sehingga
+      peringatan tidak muncul untuk berkas galeri saat ini —
+      dibuktikan unit test (berkas butuh 9.9.9 dan berkas mecha
+      lama tanpa deklarasi di aplikasi 1.0.52), bukan di HP;
+      (4) mengetik/saran kata tidak tambah delay; (5) update
+      in-app dari v1.0.53; (6) legacy Android 5/J1 Ace.
