@@ -309,6 +309,55 @@ class ThemePackageTest {
     }
 
     @Test
+    fun galleryFiles_pitaThemesInDocsDecodeWithBundledStickers() {
+        // Pita Hitam/Pita Susu hanya berkas galeri (bukan bawaan, tanpa
+        // code khusus) yang memakai penuh format v1.0.57: stiker spasi,
+        // label fungsi, dan strip saran, semua aset ter-bundle di ZIP.
+        val expected = listOf(
+            Triple("Pita-Hitam.sboardtheme", "pita_hitam", "Pita Hitam"),
+            Triple("Pita-Susu.sboardtheme", "pita_susu", "Pita Susu")
+        )
+        expected.forEach { (fileName, id, name) ->
+            val candidates = listOf(
+                java.io.File("../docs/themes/$fileName"),
+                java.io.File("docs/themes/$fileName")
+            )
+            val file = candidates.firstOrNull { it.isFile }
+                ?: throw AssertionError("docs/themes/$fileName tidak ditemukan")
+            val decoded = ThemePackageCodec.decode(file.readBytes())
+            val theme = decoded.manifest.theme
+            assertEquals(id, theme.id)
+            assertEquals(name, theme.name)
+            assertEquals("Sboard", decoded.manifest.author)
+            assertEquals("1.0.57", decoded.manifest.minAppVersion)
+            assertEquals(
+                "1.0.57",
+                ThemePackageCodec.requiredMinAppVersion(theme)
+            )
+            assertTrue(ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.56"))
+            assertTrue(!ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.57"))
+            assertTrue(SboardTheme.AvailableThemes.none { it.id == theme.id })
+            // Semua aset terujuk ter-bundle persis: tidak ada yang hilang
+            // dan tidak ada aset ekstra (decode menolak keduanya).
+            assertEquals(
+                ThemePackageCodec.referencedAssetNames(theme),
+                decoded.icons.keys
+            )
+            assertEquals(16, decoded.icons.size)
+            assertTrue(decoded.icons.values.all { it.extension == "webp" })
+            assertEquals("pita_cat", theme.spaceIconAsset)
+            assertEquals(7, theme.suggestionStripIcons.size)
+            assertEquals("pita_heart_bow", theme.keyIconMap["shift"])
+            assertEquals("pita_paw", theme.keyIconMap["emoji"])
+            assertEquals("pita_rabbit", theme.keyIconMap["enter"])
+            assertTrue(theme.keyGradientMap.containsKey("backspace"))
+            assertTrue(theme.keyGradientMap.containsKey("sym"))
+            assertEquals("bold", theme.keyTextStyle)
+            assertEquals(false, theme.isDark)
+        }
+    }
+
+    @Test
     fun decode_oldThemeWithout1057FieldsUsesOldDefaults() {
         // Berkas sebelum v1.0.57: tanpa stiker spasi/strip/label fungsi.
         val decoded = ThemePackageCodec.decode(

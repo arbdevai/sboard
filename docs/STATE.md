@@ -2090,3 +2090,24 @@
     tiap fitur baru; tema lama tetap versi lamanya. Versi aplikasi
     TIDAK dinaikkan di bagian ini (rilis v1.0.57 bagian berikutnya,
     sesudah aset/tema Pita).
+  - **Entri 63 — tema galeri Pita Hitam/Pita Susu (persiapan v1.0.57,
+    Bag.2, belum rilis):** dua berkas galeri
+    `docs/themes/Pita-Hitam.sboardtheme` (269.182 byte, latar abu
+    terang) dan `Pita-Susu.sboardtheme` (269.171 byte, latar pink
+    susu), id `pita_hitam`/`pita_susu`, author Sboard, minAppVersion
+    1.0.57, BUKAN tema bawaan dan tanpa code khusus. Masing-masing
+    membundel 16 stiker WebP 256x256 hitam-pink glossy (total aset
+    266.188 byte): kucing pita di spasi (`spaceIconAsset`), hati-pita
+    di shift, tapak di emoji, kelinci di enter, paus/gelas/hati/
+    bunga/tanda tanya di huruf W/U/A/V/M, strip saran 7 stiker
+    (angsa, buku, bulan, pita, sepatu bot, amplop, jangkar); F/J,
+    backspace, emoji hitam glossy, sym/koma/titik pink, tombol kaca
+    gradasi putih + border putih-pink + glow pink lembut, huruf
+    hitam tebal. Katalog galeri kini 4 tema; pratinjau
+    `pita-hitam.png`/`pita-susu.png` dirender dari aset stiker asli.
+    Unit test membaca kedua berkas + katalog asli lewat
+    `ThemePackageCodec` (aset terujuk = ter-bundle persis,
+    minAppVersion terhitung 1.0.57, id tidak ada di tema bawaan).
+    Versi aplikasi TIDAK dinaikkan di bagian ini; rilis v1.0.57
+    bagian berikutnya. Belum terbukti di HP: tampilan akhir kedua
+    tema sesudah rilis 1.0.57.

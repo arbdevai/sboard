@@ -20,6 +20,26 @@
       "themeFile": "RGB-Neon.sboardtheme",
       "sizeBytes": 715,
       "minAppVersion": "1.0.54"
+    },
+    {
+      "id": "pita_hitam",
+      "name": "Pita Hitam",
+      "author": "Sboard",
+      "description": "Kaca hitam-pink kawaii di latar abu terang: tombol bubble bening, F/J dan backspace hitam glossy, kucing pita di spasi, strip stiker di bilah saran.",
+      "previewFile": "pita-hitam.png",
+      "themeFile": "Pita-Hitam.sboardtheme",
+      "sizeBytes": 269182,
+      "minAppVersion": "1.0.57"
+    },
+    {
+      "id": "pita_susu",
+      "name": "Pita Susu",
+      "author": "Sboard",
+      "description": "Kaca hitam-pink kawaii di latar pink susu: tombol bubble bening, F/J dan backspace hitam glossy, kucing pita di spasi, strip stiker di bilah saran.",
+      "previewFile": "pita-susu.png",
+      "themeFile": "Pita-Susu.sboardtheme",
+      "sizeBytes": 269171,
+      "minAppVersion": "1.0.57"
     }
   ]
 }
