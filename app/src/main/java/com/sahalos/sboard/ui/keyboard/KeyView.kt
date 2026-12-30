@@ -71,6 +71,7 @@ fun KeyView(
     actionIconRes: Int = R.drawable.ic_enter,
     enableKeyPopup: Boolean = true,
     isTopRow: Boolean = false,
+    popupHorizontalOffset: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onClickWithCoord: ((normalizedX: Float, normalizedY: Float) -> Unit)? = null,
@@ -440,12 +441,12 @@ fun KeyView(
                 Text(
                     text = key.secondaryLabel,
                     color = if (isAccentKey && theme.accentKeyTextColor != 0L) {
-                        Color(theme.accentKeyTextColor).copy(alpha = 0.65f)
+                        Color(theme.accentKeyTextColor).copy(alpha = 0.8f)
                     } else {
-                        Color(theme.keySecondaryTextColor).copy(alpha = 0.7f)
+                        Color(theme.keySecondaryTextColor).copy(alpha = 0.9f)
                     },
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 4.dp, top = 2.dp)
@@ -576,9 +577,12 @@ fun KeyView(
             } else {
                 key.primaryLabel
             }
-            val popupOffsetY = if (isTopRow) (-36).dp else (-46).dp
-            val bubbleHeight = if (isTopRow) 44.dp else 48.dp
-            val fontSize = if (isTopRow) 21.sp else 24.sp
+            // v1.0.60: gelembung diperbesar (keluhan pengguna: angka tekan
+            // lama kecil). Baris atas tetap sedikit lebih ringkas supaya
+            // tidak menutup bilah saran terlalu lama.
+            val popupOffsetY = if (isTopRow) (-48).dp else (-58).dp
+            val bubbleHeight = if (isTopRow) 52.dp else 60.dp
+            val fontSize = if (isTopRow) 28.sp else 32.sp
 
             FloatingKeyBubble(
                 label = popupChar,
@@ -588,7 +592,7 @@ fun KeyView(
                 bubbleHeight = bubbleHeight,
                 fontSize = fontSize,
                 modifier = Modifier
-                    .offset(y = popupOffsetY)
+                    .offset(x = popupHorizontalOffset, y = popupOffsetY)
                     .zIndex(100f)
             )
         }
@@ -645,7 +649,11 @@ private fun FloatingKeyBubble(
     modifier: Modifier = Modifier
 ) {
     val bubbleShape = RoundedCornerShape(10.dp)
-    val bubbleBg = Color(theme.keyBackgroundColor)
+    // Latar gelembung dibuat nyaris pekat: tema kaca transparan (Salju)
+    // tidak boleh membuat huruf pratinjau tenggelam di latar pribadi.
+    val bubbleBg = Color(theme.keyBackgroundColor).let {
+        it.copy(alpha = maxOf(it.alpha, 0.94f))
+    }
     val textColor = Color(theme.keyTextColor)
     val accentColor = Color(theme.accentColor)
 
@@ -669,7 +677,7 @@ private fun FloatingKeyBubble(
                 scaleX = bubbleScale
                 scaleY = bubbleScale
             }
-            .size(width = 44.dp, height = bubbleHeight)
+            .size(width = 58.dp, height = bubbleHeight)
             .shadow(if (isLongPressed) 10.dp else 6.dp, shape = bubbleShape)
             .clip(bubbleShape)
             .background(bubbleBg)
@@ -680,13 +688,13 @@ private fun FloatingKeyBubble(
             // Emphasize the secondary symbol when long-pressed
             Text(
                 text = secondaryLabel,
-                fontSize = fontSize,
+                fontSize = fontSize * 1.12f,
                 fontWeight = FontWeight.Bold,
-                color = accentColor
+                color = textColor
             )
             Text(
                 text = label,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 color = textColor.copy(alpha = 0.5f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -696,8 +704,9 @@ private fun FloatingKeyBubble(
             if (!secondaryLabel.isNullOrEmpty()) {
                 Text(
                     text = secondaryLabel,
-                    fontSize = 10.sp,
-                    color = textColor.copy(alpha = 0.65f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor.copy(alpha = 0.8f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 2.dp, end = 4.dp)

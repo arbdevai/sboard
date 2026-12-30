@@ -425,6 +425,13 @@ fun SboardKeyboardView(
                                     actionIconRes = actionIconRes,
                                     enableKeyPopup = enableKeyPopup,
                                     isTopRow = (rowIndex == 0),
+                                    // Gelembung tombol tepi digeser ke dalam
+                                    // supaya tidak terpotong tepi layar.
+                                    popupHorizontalOffset = when {
+                                        keyIndex == 0 -> 14.dp
+                                        keyIndex == rowKeys.lastIndex -> (-14).dp
+                                        else -> 0.dp
+                                    },
                                     modifier = Modifier
                                         .weight(keyWeight)
                                         .fillMaxHeight(),
