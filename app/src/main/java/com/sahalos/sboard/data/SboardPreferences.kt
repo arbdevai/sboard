@@ -29,6 +29,7 @@ class SboardPreferences(private val context: Context) {
         val KEY_LONG_PRESS_DELAY = longPreferencesKey("long_press_delay_ms")
         val KEY_LONG_PRESS_SYMBOLS = booleanPreferencesKey("long_press_symbols")
         val KEY_VIBRATION = booleanPreferencesKey("enable_vibration")
+        val KEY_VIBRATION_STRENGTH = intPreferencesKey("vibration_strength")
         val KEY_THEME_ID = stringPreferencesKey("theme_id")
         val KEY_PASSIVE_SUGGESTIONS = booleanPreferencesKey("passive_suggestions")
         val KEY_KEY_POPUP_PREVIEW = booleanPreferencesKey("enable_key_popup_preview")
@@ -94,6 +95,13 @@ class SboardPreferences(private val context: Context) {
 
     val enableVibration: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_VIBRATION] ?: backupPrefs.getBoolean("enable_vibration", true)
+    }
+
+    val vibrationStrength: Flow<Int> = context.dataStore.data.map { prefs ->
+        VibrationStrength.sanitize(
+            prefs[KEY_VIBRATION_STRENGTH]
+                ?: backupPrefs.getInt("vibration_strength", VibrationStrength.DEFAULT)
+        )
     }
 
     val themeId: Flow<String> = context.dataStore.data.map { prefs ->
@@ -194,6 +202,12 @@ class SboardPreferences(private val context: Context) {
     suspend fun setEnableVibration(enabled: Boolean) {
         backupPrefs.edit().putBoolean("enable_vibration", enabled).apply()
         context.dataStore.edit { it[KEY_VIBRATION] = enabled }
+    }
+
+    suspend fun setVibrationStrength(level: Int) {
+        val sanitized = VibrationStrength.sanitize(level)
+        backupPrefs.edit().putInt("vibration_strength", sanitized).apply()
+        context.dataStore.edit { it[KEY_VIBRATION_STRENGTH] = sanitized }
     }
 
     suspend fun setThemeId(themeId: String) {

@@ -193,6 +193,7 @@ class SboardIME : InputMethodService(),
     private var currentActionId by mutableStateOf(EditorInfo.IME_ACTION_UNSPECIFIED)
 
     private var enableVibration = true
+    private var vibrationStrength = com.sahalos.sboard.data.VibrationStrength.DEFAULT
     private var enablePassiveSuggestions = true
     private var isPasswordField = false
     private var isTerminalField = false
@@ -238,6 +239,10 @@ class SboardIME : InputMethodService(),
 
         serviceScope.launch {
             preferences.enableVibration.collect { enableVibration = it }
+        }
+
+        serviceScope.launch {
+            preferences.vibrationStrength.collect { vibrationStrength = it }
         }
 
         serviceScope.launch {
@@ -1698,11 +1703,18 @@ class SboardIME : InputMethodService(),
                 // v1.0.43 Bag.3: VibrationEffect.createOneShot baru ada
                 // API 26 — di API 21-22 pakai vibrate(long) (deprecated
                 // tapi tetap jalan), kalau tidak keyboard crash di legacy.
+                val durationMs =
+                    com.sahalos.sboard.data.VibrationStrength.durationMs(vibrationStrength)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    v.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+                    val amplitude = if (v.hasAmplitudeControl()) {
+                        com.sahalos.sboard.data.VibrationStrength.amplitude(vibrationStrength)
+                    } else {
+                        VibrationEffect.DEFAULT_AMPLITUDE
+                    }
+                    v.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
                 } else {
                     @Suppress("DEPRECATION")
-                    v.vibrate(18L)
+                    v.vibrate(durationMs)
                 }
             }
         }

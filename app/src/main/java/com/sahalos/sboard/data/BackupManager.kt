@@ -49,6 +49,9 @@ data class BackupSettings(
     val longPressDelayMs: Long = 300L,
     val longPressSymbols: Boolean = true,
     val enableVibration: Boolean = true,
+    // Null = cadangan lama sebelum pilihan kekuatan getar (v1.0.60),
+    // jangan ubah nilai sekarang saat memulihkan cadangan lama.
+    val vibrationStrength: Int? = null,
     val themeId: String = "oled_black",
     val passiveSuggestions: Boolean = true,
     val keyPopupPreview: Boolean = true,
@@ -116,6 +119,7 @@ object BackupManager {
             longPressDelayMs = preferences.longPressDelayMs.first(),
             longPressSymbols = preferences.enableLongPressSymbols.first(),
             enableVibration = preferences.enableVibration.first(),
+            vibrationStrength = preferences.vibrationStrength.first(),
             themeId = preferences.themeId.first(),
             passiveSuggestions = preferences.enablePassiveSuggestions.first(),
             keyPopupPreview = preferences.enableKeyPopupPreview.first(),
@@ -174,6 +178,9 @@ object BackupManager {
         preferences.setLongPressDelayMs(s.longPressDelayMs)
         preferences.setEnableLongPressSymbols(s.longPressSymbols)
         preferences.setEnableVibration(s.enableVibration)
+        if (s.vibrationStrength != null) {
+            preferences.setVibrationStrength(s.vibrationStrength)
+        }
         preferences.setThemeId(s.themeId)
         preferences.setEnablePassiveSuggestions(s.passiveSuggestions)
         preferences.setEnableKeyPopupPreview(s.keyPopupPreview)

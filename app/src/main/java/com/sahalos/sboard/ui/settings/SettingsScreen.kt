@@ -89,6 +89,7 @@ import com.sahalos.sboard.data.CustomShortcut
 import com.sahalos.sboard.data.KeyboardBackgroundSettings
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.UpdateManager
+import com.sahalos.sboard.data.VibrationStrength
 import com.sahalos.sboard.data.theme.DecodedThemePackage
 import com.sahalos.sboard.data.theme.InstalledTheme
 import com.sahalos.sboard.data.theme.ThemePackageCodec
@@ -129,6 +130,7 @@ fun SettingsScreen(
     val longPressDelay by preferences.longPressDelayMs.collectAsStateWithLifecycle(initialValue = 300L)
     val enableLongPressSymbols by preferences.enableLongPressSymbols.collectAsStateWithLifecycle(initialValue = true)
     val enableVibration by preferences.enableVibration.collectAsStateWithLifecycle(initialValue = true)
+    val vibrationStrength by preferences.vibrationStrength.collectAsStateWithLifecycle(initialValue = VibrationStrength.DEFAULT)
     val themeId by preferences.themeId.collectAsStateWithLifecycle(initialValue = "oled_black")
     val passiveSuggestions by preferences.enablePassiveSuggestions.collectAsStateWithLifecycle(initialValue = true)
     val enableKeyPopup by preferences.enableKeyPopupPreview.collectAsStateWithLifecycle(initialValue = true)
@@ -830,15 +832,60 @@ fun SettingsScreen(
                     )
 
                     SettingSwitchRow(
-                        title = "Umpan Balik Getar (Haptic)",
-                        subtitle = "Getaran lembut haptik saat tombol ditekan.",
+                        title = "Getar saat Menekan Tombol",
+                        subtitle = "Getaran singkat setiap tombol keyboard ditekan.",
                         checked = enableVibration,
                         onCheckedChange = { checked ->
                             coroutineScope.launch {
                                 preferences.setEnableVibration(checked)
                             }
+                            if (checked) {
+                                vibrateSample(context, vibrationStrength)
+                            }
                         }
                     )
+
+                    if (enableVibration) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Kekuatan Getar",
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                VibrationStrength.labels.forEachIndexed { level, label ->
+                                    if (level == vibrationStrength) {
+                                        Button(
+                                            onClick = { vibrateSample(context, level) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(label, fontSize = 13.sp)
+                                        }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    preferences.setVibrationStrength(level)
+                                                }
+                                                vibrateSample(context, level)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(label, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Ketuk pilihan untuk merasakan contoh getarnya.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
                     SettingSwitchRow(
                         title = "Saran Kata Pasif",
@@ -1856,4 +1903,25 @@ private fun SettingsLogPage(
 private fun formatCrashTime(timestamp: Long): String {
     if (timestamp <= 0L) return "-"
     return SimpleDateFormat("dd MMM yyyy HH:mm:ss", Locale("id", "ID")).format(Date(timestamp))
+}
+
+/** Contoh getar saat memilih kekuatan di Pengaturan (v1.0.60). */
+private fun vibrateSample(context: Context, level: Int) {
+    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE)
+        as? android.os.Vibrator ?: return
+    if (!vibrator.hasVibrator()) return
+    val durationMs = VibrationStrength.durationMs(level)
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        val amplitude = if (vibrator.hasAmplitudeControl()) {
+            VibrationStrength.amplitude(level)
+        } else {
+            android.os.VibrationEffect.DEFAULT_AMPLITUDE
+        }
+        vibrator.vibrate(
+            android.os.VibrationEffect.createOneShot(durationMs, amplitude)
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        vibrator.vibrate(durationMs)
+    }
 }
