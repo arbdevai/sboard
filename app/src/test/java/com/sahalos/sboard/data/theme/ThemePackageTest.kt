@@ -202,6 +202,113 @@ class ThemePackageTest {
     }
 
     @Test
+    fun hybrid_dataOnlyThemeReferencingBuiltInIconsDecodesWithoutBundledIcons() {
+        // Hybrid: berkas cukup data, ikon dirujuk dari aset bawaan APK.
+        val encoded = ThemePackageCodec.encode(
+            theme = SboardTheme.Cuaca3D,
+            author = "Sboard",
+            icons = emptyMap()
+        )
+        val decoded = ThemePackageCodec.decode(encoded)
+        assertEquals(SboardTheme.Cuaca3D, decoded.manifest.theme)
+        assertTrue(decoded.icons.isEmpty())
+        assertEquals("1.0.52", decoded.manifest.minAppVersion)
+    }
+
+    @Test
+    fun hybrid_unknownMissingIconIsStillRejected() {
+        val theme = SboardTheme.OledBlack.copy(
+            keyIconMap = mapOf("q" to "ikon_asing_xyz")
+        )
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(theme, icons = emptyMap())
+        }
+    }
+
+    @Test
+    fun genericEffects_roundTripAndRequire1054() {
+        val theme = SboardTheme.OledBlack.copy(
+            id = "uji_generik",
+            name = "Uji Generik",
+            keyShape = "pill",
+            keyBorderColor = 0xFF00FF9D,
+            keyBorderWidthDp = 2,
+            keyBorderGradientColors = listOf(0xFFFF2E97, 0xFF00CFFF),
+            keyGlowColor = 0xFF7B61FF,
+            keyGlowStrengthDp = 6,
+            keyColorMap = mapOf("q" to 0xFF123456),
+            keyTextColorMap = mapOf("q" to 0xFFFFFFFF),
+            keyGradientMap = mapOf("w" to listOf(0xFFFF2E97, 0xFF7B61FF)),
+            enterGradientColors = listOf(0xFFFF2E97, 0xFF00FF9D, 0xFF00CFFF),
+            backgroundImageAsset = "theme_weather_cloud",
+            keyTextStyle = "bold_italic"
+        )
+        assertEquals("1.0.54", ThemePackageCodec.requiredMinAppVersion(theme))
+        // Gambar latar merujuk aset bawaan: tidak wajib ter-bundle (hybrid).
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(theme, icons = emptyMap())
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertEquals("1.0.54", decoded.manifest.minAppVersion)
+        assertTrue(ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.53"))
+        assertTrue(!ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.54"))
+    }
+
+    @Test
+    fun genericEffects_invalidValuesAreRejected() {
+        val badBorder = SboardTheme.OledBlack.copy(keyBorderWidthDp = 99)
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(badBorder, icons = emptyMap())
+        }
+        val badStyle = SboardTheme.OledBlack.copy(keyTextStyle = "blink")
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(badStyle, icons = emptyMap())
+        }
+        val badGradient = SboardTheme.OledBlack.copy(
+            enterGradientColors = listOf(0xFFFF2E97)
+        )
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(badGradient, icons = emptyMap())
+        }
+        val badBackground = SboardTheme.OledBlack.copy(
+            backgroundImageAsset = "latar_asing_xyz"
+        )
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(badBackground, icons = emptyMap())
+        }
+    }
+
+    @Test
+    fun galleryFile_rgbNeonInDocsDecodesAsDataOnlyTheme() {
+        // Bukti tema murni data: RGB Neon hanya berkas unduhan, bukan bawaan,
+        // tanpa code khusus. Harus valid menurut logika import aplikasi.
+        val candidates = listOf(
+            java.io.File("../docs/themes/RGB-Neon.sboardtheme"),
+            java.io.File("docs/themes/RGB-Neon.sboardtheme")
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: throw AssertionError("docs/themes/RGB-Neon.sboardtheme tidak ditemukan")
+        val decoded = ThemePackageCodec.decode(file.readBytes())
+        val theme = decoded.manifest.theme
+        assertEquals("rgb_neon", theme.id)
+        assertEquals("RGB Neon", theme.name)
+        assertEquals("1.0.54", decoded.manifest.minAppVersion)
+        assertTrue(decoded.icons.isEmpty())
+        assertTrue(SboardTheme.AvailableThemes.none { it.id == theme.id })
+        assertEquals(1, theme.keyBorderWidthDp)
+        assertEquals(5, theme.keyBorderGradientColors.size)
+        assertEquals(6, theme.keyGlowStrengthDp)
+        assertEquals(listOf("w", "a", "s", "d"), theme.accentKeyLabels)
+        assertEquals(setOf("w", "a", "s", "d"), theme.keyGradientMap.keys)
+        assertEquals(5, theme.enterGradientColors.size)
+        assertEquals("bold", theme.keyTextStyle)
+        assertEquals(
+            "1.0.54",
+            ThemePackageCodec.requiredMinAppVersion(theme)
+        )
+    }
+
+    @Test
     fun suggestedFileName_usesThemeNameAndExtension() {
         assertEquals(
             "Cuaca-3D.sboardtheme",

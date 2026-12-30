@@ -67,6 +67,29 @@ object ThemePackageCodec {
     const val MAX_TOTAL_ICON_BYTES = 4 * 1024 * 1024
     const val MAX_ICON_DIMENSION = 512
     const val MAX_ICON_PIXELS = 512 * 512
+    const val MAX_BACKGROUND_DIMENSION = 2048
+    const val MAX_BACKGROUND_PIXELS = 2048 * 2048
+
+    /**
+     * Nama aset bawaan APK (hybrid): berkas tema boleh merujuk nama ini
+     * tanpa membundel berkasnya, render mengambil dari resources. Nama
+     * asing yang hilang dari ZIP tetap ditolak. Daftar ini harus sinkron
+     * dengan BuiltInThemeAssets.
+     */
+    val BUILT_IN_ASSET_NAMES: Set<String> = setOf(
+        "theme_weather_sun",
+        "theme_weather_sun_cloud",
+        "theme_weather_cloud",
+        "theme_weather_rain",
+        "theme_weather_storm",
+        "theme_weather_tornado",
+        "theme_weather_umbrella",
+        "theme_weather_rainbow",
+        "theme_weather_moon",
+        "theme_weather_snow",
+        "theme_weather_wind",
+        "theme_weather_cloud_stars"
+    )
 
     private const val MAX_ZIP_ENTRIES = 80
     private const val MAX_KEY_ICON_ENTRIES = 128
@@ -100,13 +123,23 @@ object ThemePackageCodec {
         fun bump(version: String) {
             if (compareVersions(version, required) > 0) required = version
         }
-        if (theme.keyShape != "rounded" || theme.keyClipSizeDp != 0 ||
+        if (theme.keyShape == "clipped" || theme.keyClipSizeDp != 0 ||
             theme.accentKeyLabels.isNotEmpty() || theme.accentKeyTextColor != 0L ||
             theme.actionKeyColor != 0L || theme.topStripeStyle.isNotEmpty() ||
             theme.topStripeColor != 0L || theme.topStripeAltColor != 0L ||
             theme.topStripeHeightDp != 0 || theme.highlightMiddleSuggestion
         ) {
             bump("1.0.53")
+        }
+        if (theme.keyShape == "pill" || theme.keyShape == "sharp" ||
+            theme.keyBorderColor != 0L || theme.keyBorderWidthDp != 0 ||
+            theme.keyBorderGradientColors.isNotEmpty() ||
+            theme.keyGlowColor != 0L || theme.keyGlowStrengthDp != 0 ||
+            theme.keyColorMap.isNotEmpty() || theme.keyTextColorMap.isNotEmpty() ||
+            theme.keyGradientMap.isNotEmpty() || theme.enterGradientColors.isNotEmpty() ||
+            theme.backgroundImageAsset.isNotEmpty() || theme.keyTextStyle.isNotEmpty()
+        ) {
+            bump("1.0.54")
         }
         return required
     }
@@ -293,6 +326,20 @@ object ThemePackageCodec {
         }
     }
 
+    /** Dimensi gambar latar: lebih longgar dari ikon, tetap dibatasi keras. */
+    fun validateBackgroundDimensions(assetName: String, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) {
+            throw ThemePackageException("Gambar latar tema tidak bisa dibaca: $assetName")
+        }
+        if (width > MAX_BACKGROUND_DIMENSION || height > MAX_BACKGROUND_DIMENSION ||
+            width.toLong() * height.toLong() > MAX_BACKGROUND_PIXELS
+        ) {
+            throw ThemePackageException(
+                "Gambar latar tema terlalu besar dimensinya: $assetName (maksimal 2048x2048)."
+            )
+        }
+    }
+
     private fun writeEntry(zip: ZipOutputStream, name: String, bytes: ByteArray) {
         val entry = ZipEntry(name).apply { time = ZIP_ENTRY_TIME_MS }
         zip.putNextEntry(entry)
@@ -400,16 +447,49 @@ object ThemePackageCodec {
             theme.accentKeyTextColor,
             theme.actionKeyColor,
             theme.topStripeColor,
-            theme.topStripeAltColor
-        )
+            theme.topStripeAltColor,
+            theme.keyBorderColor,
+            theme.keyGlowColor
+        ) + theme.keyBorderGradientColors + theme.enterGradientColors +
+            theme.keyColorMap.values + theme.keyTextColorMap.values +
+            theme.keyGradientMap.values.flatten()
         if (colors.any { it !in 0..0xFFFF_FFFFL }) {
             throw ThemePackageException("Data tema rusak: nilai warna tidak valid.")
         }
-        if (theme.keyShape !in setOf("rounded", "clipped") ||
+        if (theme.keyShape !in setOf("rounded", "clipped", "pill", "sharp") ||
             theme.keyClipSizeDp !in 0..16
         ) {
             throw ThemePackageException("Data tema rusak: bentuk tombol tidak dikenal.")
         }
+        if (theme.keyBorderWidthDp !in 0..4 || theme.keyGlowStrengthDp !in 0..16) {
+            throw ThemePackageException("Data tema rusak: efek tombol di luar batas.")
+        }
+        fun validGradient(colors: List<Long>): Boolean =
+            colors.isEmpty() || colors.size in 2..8
+        if (!validGradient(theme.keyBorderGradientColors) ||
+            !validGradient(theme.enterGradientColors) ||
+            theme.keyGradientMap.values.any { !validGradient(it) || it.isEmpty() }
+        ) {
+            throw ThemePackageException("Data tema rusak: gradasi tema tidak valid.")
+        }
+        if (theme.keyTextStyle !in setOf("", "bold", "italic", "bold_italic")) {
+            throw ThemePackageException("Data tema rusak: gaya teks tombol tidak dikenal.")
+        }
+        if (theme.backgroundImageAsset.isNotEmpty() &&
+            !assetPattern.matches(theme.backgroundImageAsset)
+        ) {
+            throw ThemePackageException("Data tema rusak: nama gambar latar tidak valid.")
+        }
+        listOf(theme.keyColorMap.keys, theme.keyTextColorMap.keys, theme.keyGradientMap.keys)
+            .forEach { labels ->
+                if (labels.size > 64 || labels.any {
+                        it.isEmpty() || it.length > 32 ||
+                            it.any { ch -> ch.isISOControl() || ch == '/' || ch == '\\' }
+                    }
+                ) {
+                    throw ThemePackageException("Data tema rusak: label warna tombol tidak valid.")
+                }
+            }
         if (theme.topStripeStyle !in setOf("", "hazard") ||
             theme.topStripeHeightDp !in 0..16
         ) {
@@ -436,12 +516,23 @@ object ThemePackageCodec {
         }
     }
 
+    /** Semua nama aset yang dirujuk tema: ikon tombol + gambar latar. */
+    fun referencedAssetNames(theme: SboardTheme): Set<String> =
+        theme.keyIconMap.values.toSet() +
+            if (theme.backgroundImageAsset.isNotEmpty()) {
+                setOf(theme.backgroundImageAsset)
+            } else {
+                emptySet()
+            }
+
     private fun validateIcons(theme: SboardTheme, icons: Map<String, ThemeIconData>) {
-        val referenced = theme.keyIconMap.values.toSet()
+        val referenced = referencedAssetNames(theme)
         if (referenced.size > MAX_ICON_COUNT || icons.size > MAX_ICON_COUNT) {
             throw ThemePackageException("Ikon tema terlalu banyak (maksimal 64).")
         }
-        val missing = referenced - icons.keys
+        // Hybrid: rujukan ke aset bawaan APK tidak wajib ter-bundle di ZIP
+        // (render dari resources). Nama asing yang hilang tetap ditolak.
+        val missing = referenced - icons.keys - BUILT_IN_ASSET_NAMES
         if (missing.isNotEmpty()) {
             throw ThemePackageException("Ikon tema hilang dari berkas: ${missing.sorted().first()}")
         }

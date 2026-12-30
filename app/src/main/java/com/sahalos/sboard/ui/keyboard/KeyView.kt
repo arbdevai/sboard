@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,6 +91,27 @@ fun KeyView(
     }
     val isAccentKey = key.type == KeyType.CHARACTER &&
         key.primaryLabel.lowercase() in accentLabels
+    // Efek generik per tombol dari data tema (v1.0.54)
+    val keyColorMap = remember(theme.keyColorMap) {
+        theme.keyColorMap.mapKeys { it.key.lowercase() }
+    }
+    val keyTextColorMap = remember(theme.keyTextColorMap) {
+        theme.keyTextColorMap.mapKeys { it.key.lowercase() }
+    }
+    val keyGradientMap = remember(theme.keyGradientMap) {
+        theme.keyGradientMap.mapKeys { it.key.lowercase() }
+    }
+    val labelLower = key.primaryLabel.lowercase()
+    val perKeyColor = if (key.type == KeyType.CHARACTER) keyColorMap[labelLower] else null
+    val perKeyTextColor = if (key.type == KeyType.CHARACTER) keyTextColorMap[labelLower] else null
+    val themeFontWeight = when (theme.keyTextStyle) {
+        "bold", "bold_italic" -> FontWeight.Bold
+        else -> null
+    }
+    val themeFontStyle = when (theme.keyTextStyle) {
+        "italic", "bold_italic" -> FontStyle.Italic
+        else -> null
+    }
 
     val baseBgColor = when (key.type) {
         KeyType.ACTION -> if (theme.actionKeyColor != 0L) {
@@ -100,7 +122,11 @@ fun KeyView(
         KeyType.SHIFT -> if (modifierState.isShifted || modifierState.isCapsLock) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         KeyType.CTRL -> if (modifierState.isCtrlActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         KeyType.FN -> if (modifierState.isFnActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
-        else -> if (isAccentKey) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
+        else -> when {
+            perKeyColor != null -> Color(perKeyColor)
+            isAccentKey -> Color(theme.accentColor)
+            else -> Color(theme.keyBackgroundColor)
+        }
     }
 
     val keyBgColor = if (isGesturePressed && key.type == KeyType.CHARACTER) {
@@ -116,10 +142,10 @@ fun KeyView(
         KeyType.SHIFT -> if (modifierState.isShifted || modifierState.isCapsLock) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.CTRL -> if (modifierState.isCtrlActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.FN -> if (modifierState.isFnActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
-        else -> if (isAccentKey && theme.accentKeyTextColor != 0L) {
-            Color(theme.accentKeyTextColor)
-        } else {
-            Color(theme.keyTextColor)
+        else -> when {
+            perKeyTextColor != null -> Color(perKeyTextColor)
+            isAccentKey && theme.accentKeyTextColor != 0L -> Color(theme.accentKeyTextColor)
+            else -> Color(theme.keyTextColor)
         }
     }
 
@@ -140,19 +166,24 @@ fun KeyView(
         (key.type == KeyType.CTRL && modifierState.isCtrlActive) ||
         (key.type == KeyType.FN && modifierState.isFnActive)
     val keyBrush: Brush? = when {
+        key.type == KeyType.CHARACTER && keyGradientMap[labelLower] != null ->
+            Brush.horizontalGradient(keyGradientMap.getValue(labelLower).map { Color(it) })
+        key.type == KeyType.ACTION && theme.enterGradientColors.size >= 2 ->
+            Brush.horizontalGradient(theme.enterGradientColors.map { Color(it) })
         key.type == KeyType.SPACE ->
             gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
-        key.type == KeyType.CHARACTER && !isAccentKey ->
+        key.type == KeyType.CHARACTER && !isAccentKey && perKeyColor == null ->
             gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
         isFunctionKey && !modifierActive &&
             !(key.type == KeyType.ACTION && theme.actionKeyColor != 0L) ->
             gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
         else -> null
     }
-    val effectiveTextColor = if (keyBrush != null && (isFunctionKey || key.type == KeyType.SPACE)) {
-        Color.White
-    } else {
-        textColor
+    val effectiveTextColor = when {
+        key.type == KeyType.ACTION && theme.enterGradientColors.size >= 2 &&
+            theme.accentKeyTextColor != 0L -> Color(theme.accentKeyTextColor)
+        keyBrush != null && (isFunctionKey || key.type == KeyType.SPACE) -> Color.White
+        else -> textColor
     }
 
     val hasClickHandler = onClick != null || onClickWithCoord != null
@@ -265,18 +296,48 @@ fun KeyView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(theme.keyElevationDp.dp, shape = shape)
+                .then(
+                    if (theme.keyGlowColor != 0L && theme.keyGlowStrengthDp > 0) {
+                        Modifier.shadow(
+                            theme.keyGlowStrengthDp.dp,
+                            shape = shape,
+                            ambientColor = Color(theme.keyGlowColor),
+                            spotColor = Color(theme.keyGlowColor)
+                        )
+                    } else {
+                        Modifier.shadow(theme.keyElevationDp.dp, shape = shape)
+                    }
+                )
                 .clip(shape)
                 .then(
                     if (keyBrush != null) Modifier.background(keyBrush)
                     else Modifier.background(keyBgColor)
+                )
+                .then(
+                    when {
+                        theme.keyBorderWidthDp <= 0 -> Modifier
+                        theme.keyBorderGradientColors.size >= 2 -> Modifier.border(
+                            theme.keyBorderWidthDp.dp,
+                            Brush.horizontalGradient(
+                                theme.keyBorderGradientColors.map { Color(it) }
+                            ),
+                            shape
+                        )
+                        theme.keyBorderColor != 0L -> Modifier.border(
+                            theme.keyBorderWidthDp.dp,
+                            Color(theme.keyBorderColor),
+                            shape
+                        )
+                        else -> Modifier
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
             // Umpan balik tekan untuk tombol bergradasi (tema warna lama memakai alpha di atas)
             if (isGesturePressed &&
                 ((keyBrush != null && key.type == KeyType.CHARACTER) ||
-                    (key.type == KeyType.ACTION && theme.actionKeyColor != 0L))
+                    (key.type == KeyType.ACTION &&
+                        (theme.actionKeyColor != 0L || theme.enterGradientColors.size >= 2)))
             ) {
                 Box(
                     modifier = Modifier
@@ -408,7 +469,9 @@ fun KeyView(
                             text = displayText,
                             color = effectiveTextColor,
                             fontSize = if (displayText.length > 2) 12.sp else 16.sp,
-                            fontWeight = if (key.type == KeyType.CHARACTER) FontWeight.Normal else FontWeight.Medium
+                            fontWeight = themeFontWeight
+                                ?: if (key.type == KeyType.CHARACTER) FontWeight.Normal else FontWeight.Medium,
+                            fontStyle = themeFontStyle
                         )
                     }
                 }
@@ -564,6 +627,10 @@ private fun FloatingKeyBubble(
  * kiri-bawah miring (gaya mecha), selain itu rounded seperti semula.
  */
 internal fun themeKeyShape(theme: SboardTheme, clipPx: Float): Shape {
+    when (theme.keyShape) {
+        "pill" -> return RoundedCornerShape(50)
+        "sharp" -> return RoundedCornerShape(0.dp)
+    }
     if (theme.keyShape != "clipped" || clipPx <= 0f) {
         return RoundedCornerShape(theme.keyCornerRadiusDp.dp)
     }

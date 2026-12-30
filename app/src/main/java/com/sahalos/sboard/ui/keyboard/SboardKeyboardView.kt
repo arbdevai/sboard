@@ -1,6 +1,7 @@
 package com.sahalos.sboard.ui.keyboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ fun SboardKeyboardView(
     modifierState: ModifierState,
     theme: SboardTheme,
     themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
+    themeBackgroundBitmap: ImageBitmap? = null,
     suggestions: List<String>,
     bottomPaddingDp: Int,
     keyboardHeightRatio: Float,
@@ -137,13 +140,25 @@ fun SboardKeyboardView(
     }
 
     val backgroundBrush = gradientBrush(theme.backgroundGradientTopColor, theme.backgroundGradientBottomColor)
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .then(
                 if (backgroundBrush != null) Modifier.background(backgroundBrush)
                 else Modifier.background(Color(theme.backgroundColor))
             )
+    ) {
+        // Gambar latar dari data tema (bitmap sudah di-decode sekali + di-cache)
+        if (themeBackgroundBitmap != null) {
+            Image(
+                bitmap = themeBackgroundBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    Column(
+        modifier = Modifier.fillMaxWidth()
     ) {
         // Garis hazard tepi atas dari data tema (statis, tanpa biaya per ketikan)
         if (theme.topStripeStyle == "hazard" && theme.topStripeColor != 0L &&
@@ -395,6 +410,7 @@ fun SboardKeyboardView(
         if (bottomPaddingDp > 0) {
             Spacer(modifier = Modifier.height(bottomPaddingDp.dp))
         }
+    }
     }
 }
 

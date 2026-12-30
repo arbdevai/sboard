@@ -40,6 +40,7 @@ private data class StoredThemeMetadata(
 object ThemeStore {
     private const val MAX_CACHED_ICONS = 48
     private const val MAX_DECODED_ICON_DIMENSION = 256
+    private const val MAX_DECODED_BACKGROUND_DIMENSION = 1024
 
     private val json = Json {
         prettyPrint = true
@@ -68,7 +69,11 @@ object ThemeStore {
      */
     fun validateDecodedPackage(decoded: DecodedThemePackage) {
         decoded.icons.forEach { (assetName, icon) ->
-            val bitmap = decodeIconBitmap(icon.bytes, assetName)
+            val bitmap = if (assetName == decoded.manifest.theme.backgroundImageAsset) {
+                decodeBitmap(icon.bytes, assetName, isBackground = true)
+            } else {
+                decodeIconBitmap(icon.bytes, assetName)
+            }
             bitmap.recycle()
         }
     }
@@ -95,7 +100,7 @@ object ThemeStore {
                     file != null && file.extension.lowercase() == icon.extension &&
                         file.readBytes().contentEquals(icon.bytes)
                 } &&
-                existing.originalTheme.keyIconMap.values.toSet() == decoded.icons.keys
+                bundledAssetNames(existing.directory) == decoded.icons.keys
         }?.let { return it }
         val canonicalBytes = ThemePackageCodec.encode(
             theme = originalTheme,
@@ -183,7 +188,7 @@ object ThemeStore {
     fun exportPackage(context: Context, installedTheme: InstalledTheme): ByteArray {
         val exportTheme = installedTheme.originalTheme
         val icons = linkedMapOf<String, ThemeIconData>()
-        exportTheme.keyIconMap.values.toSet().sorted().forEach { assetName ->
+        ThemePackageCodec.referencedAssetNames(exportTheme).sorted().forEach { assetName ->
             val icon = readInstalledIcon(context, installedTheme, assetName)
                 ?: throw ThemePackageException("Ikon tema tidak ditemukan: $assetName")
             icons[assetName] = icon
@@ -216,6 +221,42 @@ object ThemeStore {
         return loadIconBitmap(file, assetName)
     }
 
+    /**
+     * Bitmap gambar latar tema (decode sekali, di-sample terbatas, di-cache).
+     * Sumbernya berkas di folder tema import, atau aset bawaan APK bila tema
+     * merujuk nama bawaan (hybrid). Null bila tema tanpa gambar latar.
+     */
+    fun loadBackgroundBitmap(context: Context, installedTheme: InstalledTheme): ImageBitmap? {
+        val assetName = installedTheme.theme.backgroundImageAsset
+        if (assetName.isEmpty()) return null
+        val directory = installedTheme.directory
+        val file = directory?.let { iconFile(it, assetName) }
+        if (file != null) return loadBitmapFile(file, assetName, isBackground = true)
+        val builtIn = BuiltInThemeAssets.read(context, assetName) ?: return null
+        val key = "builtin-background|$assetName"
+        synchronized(this) {
+            bitmapCache[key]?.let { return it }
+            val bitmap = try {
+                decodeBitmap(builtIn.bytes, assetName, isBackground = true)
+            } catch (e: Exception) {
+                return null
+            }
+            val imageBitmap = bitmap.asImageBitmap()
+            bitmapCache[key] = imageBitmap
+            while (bitmapCache.size > MAX_CACHED_ICONS) {
+                val eldest = bitmapCache.keys.firstOrNull() ?: break
+                bitmapCache.remove(eldest)
+            }
+            return imageBitmap
+        }
+    }
+
+    private fun bundledAssetNames(directory: File): Set<String> {
+        val iconsDir = File(directory, "icons")
+        val files = iconsDir.listFiles { file -> file.isFile } ?: return emptySet()
+        return files.map { it.nameWithoutExtension }.toSet()
+    }
+
     private fun themesRoot(context: Context): File = File(context.filesDir, "themes")
 
     private fun importedThemes(context: Context): List<InstalledTheme> {
@@ -235,8 +276,12 @@ object ThemeStore {
             )
             if (metadata.installedTheme.id != directory.name) return null
             if (!metadata.installedTheme.id.startsWith("imported_")) return null
-            val iconsComplete = metadata.installedTheme.keyIconMap.values.toSet()
-                .all { assetName -> iconFile(directory, assetName) != null }
+            // Hybrid: rujukan aset bawaan APK tidak punya berkas di folder tema.
+            val iconsComplete = ThemePackageCodec.referencedAssetNames(metadata.installedTheme)
+                .all { assetName ->
+                    iconFile(directory, assetName) != null ||
+                        assetName in ThemePackageCodec.BUILT_IN_ASSET_NAMES
+                }
             if (!iconsComplete) return null
             InstalledTheme(
                 theme = metadata.installedTheme,
@@ -276,12 +321,15 @@ object ThemeStore {
         return BuiltInThemeAssets.read(context, assetName)
     }
 
+    private fun loadIconBitmap(file: File, assetName: String): ImageBitmap? =
+        loadBitmapFile(file, assetName, isBackground = false)
+
     @Synchronized
-    private fun loadIconBitmap(file: File, assetName: String): ImageBitmap? {
+    private fun loadBitmapFile(file: File, assetName: String, isBackground: Boolean): ImageBitmap? {
         val key = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
         bitmapCache[key]?.let { return it }
         val bitmap = try {
-            decodeIconBitmap(file.readBytes(), assetName)
+            decodeBitmap(file.readBytes(), assetName, isBackground)
         } catch (e: Exception) {
             return null
         }
@@ -300,15 +348,23 @@ object ThemeStore {
         bitmapCache.keys.removeAll { it.startsWith(prefix) }
     }
 
-    private fun decodeIconBitmap(bytes: ByteArray, assetName: String): Bitmap {
+    private fun decodeIconBitmap(bytes: ByteArray, assetName: String): Bitmap =
+        decodeBitmap(bytes, assetName, isBackground = false)
+
+    private fun decodeBitmap(bytes: ByteArray, assetName: String, isBackground: Boolean): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        ThemePackageCodec.validateIconDimensions(assetName, bounds.outWidth, bounds.outHeight)
+        if (isBackground) {
+            ThemePackageCodec.validateBackgroundDimensions(assetName, bounds.outWidth, bounds.outHeight)
+        } else {
+            ThemePackageCodec.validateIconDimensions(assetName, bounds.outWidth, bounds.outHeight)
+        }
+        val maxDecoded = if (isBackground) MAX_DECODED_BACKGROUND_DIMENSION else MAX_DECODED_ICON_DIMENSION
 
         var sampleSize = 1
         while (
-            bounds.outWidth / (sampleSize * 2) >= MAX_DECODED_ICON_DIMENSION ||
-            bounds.outHeight / (sampleSize * 2) >= MAX_DECODED_ICON_DIMENSION
+            bounds.outWidth / (sampleSize * 2) >= maxDecoded ||
+            bounds.outHeight / (sampleSize * 2) >= maxDecoded
         ) {
             sampleSize *= 2
         }

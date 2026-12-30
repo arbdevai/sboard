@@ -32,8 +32,9 @@ data class SboardTheme(
     // Awan putih sederhana digambar di tombol spasi (pasangan gradasi spasi).
     val spaceClouds: Boolean = false,
     // --- Efek bentuk/aksen tema (v1.0.53, semua default = perilaku lama) ---
-    // Bentuk tombol: "rounded" (radius keyCornerRadiusDp) atau "clipped"
-    // (sudut kanan-atas + kiri-bawah terpotong miring sebesar keyClipSizeDp).
+    // Bentuk tombol: "rounded" (radius keyCornerRadiusDp), "clipped"
+    // (sudut kanan-atas + kiri-bawah terpotong miring sebesar keyClipSizeDp),
+    // "pill" (radius penuh) atau "sharp" (sudut tajam, v1.0.54).
     val keyShape: String = "rounded",
     val keyClipSizeDp: Int = 0,
     // Label tombol huruf yang dicat warna aksen penuh (mis. WASD gaming).
@@ -50,7 +51,31 @@ data class SboardTheme(
     val topStripeAltColor: Long = 0,
     val topStripeHeightDp: Int = 0,
     // Saran kata tengah dicat warna aksen.
-    val highlightMiddleSuggestion: Boolean = false
+    val highlightMiddleSuggestion: Boolean = false,
+    // --- Efek generik sebagai data (v1.0.54, semua default = perilaku lama) ---
+    // Tujuannya tema masa depan cukup berkas data, tanpa update APK lagi.
+    // Garis tepi tombol: warna solid atau gradasi horizontal bila daftar
+    // warna gradasi terisi (>= 2 warna). Lebar 0 = tanpa garis tepi.
+    val keyBorderColor: Long = 0,
+    val keyBorderWidthDp: Int = 0,
+    val keyBorderGradientColors: List<Long> = emptyList(),
+    // Glow statis: bayangan berwarna di sekeliling tombol.
+    val keyGlowColor: Long = 0,
+    val keyGlowStrengthDp: Int = 0,
+    // Warna latar per tombol (label -> warna) dan warna teks per tombol.
+    // Menggeneralisasi accentKeyLabels; label dicocokkan tanpa peduli
+    // besar/kecil huruf.
+    val keyColorMap: Map<String, Long> = emptyMap(),
+    val keyTextColorMap: Map<String, Long> = emptyMap(),
+    // Gradasi horizontal per tombol (label -> daftar warna >= 2).
+    val keyGradientMap: Map<String, List<Long>> = emptyMap(),
+    // Gradasi horizontal khusus tombol enter; kosong = perilaku lama.
+    val enterGradientColors: List<Long> = emptyList(),
+    // Nama aset gambar latar keyboard. Aset boleh ter-bundle di berkas tema
+    // (folder icons/) atau merujuk nama aset bawaan APK (hybrid).
+    val backgroundImageAsset: String = "",
+    // Gaya teks tombol: "" (biasa), "bold", "italic", "bold_italic".
+    val keyTextStyle: String = ""
 ) {
     companion object {
         val OledBlack = SboardTheme(

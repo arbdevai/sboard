@@ -342,6 +342,9 @@ class SboardIME : InputMethodService(),
                 var activeThemeIconBitmaps by remember {
                     mutableStateOf<Map<String, ImageBitmap>>(emptyMap())
                 }
+                var activeThemeBackgroundBitmap by remember {
+                    mutableStateOf<ImageBitmap?>(null)
+                }
                 LaunchedEffect(themeId) {
                     val installedTheme = withContext(Dispatchers.IO) {
                         ThemeStore.findTheme(this@SboardIME, themeId)
@@ -349,8 +352,14 @@ class SboardIME : InputMethodService(),
                     val iconBitmaps = withContext(Dispatchers.IO) {
                         installedTheme?.let { ThemeStore.loadIconBitmaps(it) } ?: emptyMap()
                     }
+                    val backgroundBitmap = withContext(Dispatchers.IO) {
+                        installedTheme?.let {
+                            ThemeStore.loadBackgroundBitmap(this@SboardIME, it)
+                        }
+                    }
                     activeInstalledTheme = installedTheme
                     activeThemeIconBitmaps = iconBitmaps
+                    activeThemeBackgroundBitmap = backgroundBitmap
                 }
                 val matchingInstalledTheme = activeInstalledTheme
                     ?.takeIf { it.theme.id == themeId }
@@ -361,6 +370,11 @@ class SboardIME : InputMethodService(),
                     activeThemeIconBitmaps
                 } else {
                     emptyMap()
+                }
+                val activeBackgroundBitmap = if (matchingInstalledTheme != null) {
+                    activeThemeBackgroundBitmap
+                } else {
+                    null
                 }
 
                 // Calculate exact keyboard bounds with locked constant container height (No layer size jumping)
@@ -385,6 +399,7 @@ class SboardIME : InputMethodService(),
                                 modifierState = modifierState,
                                 theme = activeTheme,
                                 themeIconBitmaps = activeIconBitmaps,
+                                themeBackgroundBitmap = activeBackgroundBitmap,
                                 suggestions = if (!enablePassiveSuggestions || isPasswordField || isNumberPadField || isPhonePadField) emptyList() else currentSuggestions,
                                 composingWord = currentComposingWord,
                                 bottomPaddingDp = bottomPadding,
