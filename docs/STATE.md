@@ -1725,7 +1725,14 @@
     - **Per bagian:** Bag.1 aset (commit remote `8d63eef`, CI run
       52639218029 success), Bag.2 code tema bergambar (remote
       `6642ea6`, CI run 52640046078 success), Bag.3 rilis ini
-      (versionCode modern 10051, legacy 60051).
+      (remote `79912ea`, CI run 52641259416 success, versionCode
+      modern 10051, legacy 60051).
+    - **Artefak terverifikasi dari APK unduhan release:** kedua APK
+      ada, 12 WebP ikon di keduanya, minSdk modern 29 / legacy 21,
+      native-code arm64-v8a + armeabi-v7a + x86_64 (ketiga .so di
+      lib/armeabi-v7a/). Ukuran vs v1.0.50: modern 3.928.087 byte
+      (dari 3.803.063, +125.024), legacy 2.051.955 byte (dari
+      1.934.942, +117.013) — kenaikan dari aset ikon.
     - **Verifikasi user (pending):** pilih tema Cuaca 3D di
       Pengaturan -> (1) tampil seperti mockup, ikon menyatu di
       tombol; (2) mengetik tidak tambah delay; (3) saran kata
