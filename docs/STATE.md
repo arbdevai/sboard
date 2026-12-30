@@ -1982,8 +1982,15 @@
       kedua berkas unduhan HTTP 200.
     - **Per bagian:** Bag.1 halaman Tema (remote `36d7e06`, CI run
       52683084998 success), Bag.2 galeri web (remote `507e440`, CI
-      run 52683947617 success), Bag.3 rilis ini (versionCode modern
-      10055, legacy 60055).
+      run 52683947617 success), Bag.3 rilis ini (remote `fd317da`,
+      CI run 52684278892 success, versionCode modern 10055, legacy
+      60055).
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.55 terbit, kedua APK ada, minSdk modern 29 / legacy 21,
+      versionCode 10055/60055, native-code arm64-v8a + armeabi-v7a
+      + x86_64 (ketiga .so di lib/armeabi-v7a/). Ukuran vs v1.0.54:
+      modern 4.075.603 byte (dari 4.042.835, +32.768), legacy
+      2.126.974 byte (dari 2.111.713, +15.261).
     - **Verifikasi user (pending):** update ke v1.0.55 -> (1) grid
       halaman Tema tampil seperti mockup; (2) pratinjau akurat
       untuk tema impor (RGB Neon); (3) ketuk kartu ganti tema;
