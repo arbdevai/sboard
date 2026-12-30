@@ -45,10 +45,10 @@
       "id": "salju_bening",
       "name": "Salju Bening",
       "author": "Sboard",
-      "description": "Musim dingin transparan: tombol kapsul kaca bening di latar es biru muda, huruf putih, kepingan salju di beberapa tombol.",
-      "previewFile": "salju-bening.png",
+      "description": "Musim dingin transparan versi senja: tombol kapsul kaca bening di latar es biru baja gelap, huruf putih terbaca, kepingan salju di beberapa tombol.",
+      "previewFile": "salju-bening-senja.png",
       "themeFile": "Salju-Bening.sboardtheme",
-      "sizeBytes": 67896,
+      "sizeBytes": 68668,
       "minAppVersion": "1.0.54"
     }
   ]
