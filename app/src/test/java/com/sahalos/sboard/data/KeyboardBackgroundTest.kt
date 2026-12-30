@@ -55,7 +55,7 @@ class KeyboardBackgroundTest {
     @Test
     fun sampleSize_boundsLargeImagesWithoutZeroingSmallSide() {
         assertEquals(1, keyboardBackgroundSampleSize(1200, 700, 1600))
-        assertEquals(2, keyboardBackgroundSampleSize(4000, 3000, 1600))
+        assertEquals(4, keyboardBackgroundSampleSize(4000, 3000, 1600))
         assertEquals(2, keyboardBackgroundSampleSize(3200, 100, 1600))
         assertEquals(8, keyboardBackgroundSampleSize(10000, 10, 1600))
         assertEquals(1, keyboardBackgroundSampleSize(0, 0, 1600))

@@ -32,6 +32,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sahalos.sboard.core.KeyLayoutProvider
+import com.sahalos.sboard.data.KeyboardBackgroundFit
+import com.sahalos.sboard.data.KeyboardBackgroundSettings
 import com.sahalos.sboard.core.NativeCoreBridge
 import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
@@ -48,6 +50,8 @@ fun SboardKeyboardView(
     theme: SboardTheme,
     themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
     themeBackgroundBitmap: ImageBitmap? = null,
+    customBackgroundBitmap: ImageBitmap? = null,
+    customBackgroundSettings: KeyboardBackgroundSettings? = null,
     suggestions: List<String>,
     bottomPaddingDp: Int,
     keyboardHeightRatio: Float,
@@ -139,6 +143,14 @@ fun SboardKeyboardView(
         }
     }
 
+    // Lapisan latar pribadi hanya aktif bila gambarnya benar-benar
+    // ter-decode. Tanpa gambar, seluruh render di bawah persis perilaku
+    // lama: latar tema, alpha tombol tema, tanpa lapisan gelap.
+    val effectiveCustomBackground = customBackgroundSettings
+        ?.sanitized()
+        ?.takeIf { it.hasImage && customBackgroundBitmap != null }
+    val surfaceAlphaMultiplier =
+        effectiveCustomBackground?.keyAlphaMultiplier ?: 1f
     val backgroundBrush = gradientBrush(theme.backgroundGradientTopColor, theme.backgroundGradientBottomColor)
     Box(
         modifier = modifier
@@ -148,8 +160,34 @@ fun SboardKeyboardView(
                 else Modifier.background(Color(theme.backgroundColor))
             )
     ) {
-        // Gambar latar dari data tema (bitmap sudah di-decode sekali + di-cache)
-        if (themeBackgroundBitmap != null) {
+        if (effectiveCustomBackground != null && customBackgroundBitmap != null) {
+            // Gambar pribadi menggantikan gambar latar tema; warna/gradasi
+            // tema tetap di bawahnya untuk area yang tidak tertutup saat
+            // mode Pas utuh atau opacity gambar di bawah 100%.
+            Image(
+                bitmap = customBackgroundBitmap,
+                contentDescription = null,
+                contentScale = if (
+                    effectiveCustomBackground.fit == KeyboardBackgroundFit.FILL
+                ) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
+                alpha = effectiveCustomBackground.imageAlpha,
+                modifier = Modifier.matchParentSize()
+            )
+            if (effectiveCustomBackground.dimAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Color.Black.copy(alpha = effectiveCustomBackground.dimAlpha)
+                        )
+                )
+            }
+        } else if (themeBackgroundBitmap != null) {
+            // Gambar latar dari data tema (bitmap sudah di-decode sekali + di-cache)
             Image(
                 bitmap = themeBackgroundBitmap,
                 contentDescription = null,
@@ -209,7 +247,8 @@ fun SboardKeyboardView(
                 onSettingsClick = onSettingsClick,
                 onSelectHandleChange = onSelectHandleChange,
                 onDeselectClick = onDeselectClick,
-                themeIconBitmaps = themeIconBitmaps
+                themeIconBitmaps = themeIconBitmaps,
+                surfaceAlphaMultiplier = surfaceAlphaMultiplier
             )
         }
 
@@ -221,7 +260,8 @@ fun SboardKeyboardView(
                 modifierState = modifierState,
                 hasSelection = hasSelection,
                 onAltToggle = onAltToggle,
-                onFunctionKeyClick = onFunctionKeyClick
+                onFunctionKeyClick = onFunctionKeyClick,
+                surfaceAlphaMultiplier = surfaceAlphaMultiplier
             )
         }
 
@@ -329,6 +369,7 @@ fun SboardKeyboardView(
                                         modifierState = modifierState,
                                         theme = theme,
                                         themeIconBitmaps = themeIconBitmaps,
+                                        keyBackgroundAlphaMultiplier = surfaceAlphaMultiplier,
                                         modifier = Modifier.fillMaxSize(),
                                         onClick = null,
                                         onLongClick = null
@@ -366,6 +407,7 @@ fun SboardKeyboardView(
                                         modifierState = modifierState,
                                         theme = theme,
                                         themeIconBitmaps = themeIconBitmaps,
+                                        keyBackgroundAlphaMultiplier = surfaceAlphaMultiplier,
                                         modifier = Modifier.fillMaxSize(),
                                         onClick = null,
                                         onLongClick = null
@@ -378,6 +420,7 @@ fun SboardKeyboardView(
                                     modifierState = modifierState,
                                     theme = theme,
                                     themeIconBitmaps = themeIconBitmaps,
+                                        keyBackgroundAlphaMultiplier = surfaceAlphaMultiplier,
                                     actionImeLabel = actionImeLabel,
                                     actionIconRes = actionIconRes,
                                     enableKeyPopup = enableKeyPopup,

@@ -1,5 +1,6 @@
 package com.sahalos.sboard.ui.keyboard
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,12 +29,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sahalos.sboard.R
+import com.sahalos.sboard.data.KeyboardBackgroundFit
+import com.sahalos.sboard.data.KeyboardBackgroundSettings
 import com.sahalos.sboard.model.SboardTheme
 
 @Composable
@@ -45,10 +50,17 @@ fun EmojiSearchToolbar(
     onClearQuery: () -> Unit,
     onCloseSearch: () -> Unit,
     onQuickFilterClick: (String) -> Unit,
+    surfaceAlphaMultiplier: Float = 1f,
+    customBackgroundBitmap: ImageBitmap? = null,
+    customBackgroundSettings: KeyboardBackgroundSettings? = null,
     modifier: Modifier = Modifier
 ) {
-    val barBg = Color(theme.surfaceColor)
-    val bgColor = Color(theme.backgroundColor)
+    val barBg = Color(theme.surfaceColor).copy(
+        alpha = Color(theme.surfaceColor).alpha * surfaceAlphaMultiplier
+    )
+    val bgColor = Color(theme.backgroundColor).copy(
+        alpha = Color(theme.backgroundColor).alpha * surfaceAlphaMultiplier
+    )
     val textColor = Color(theme.keyTextColor)
     val accentColor = Color(theme.accentColor)
 
@@ -58,8 +70,40 @@ fun EmojiSearchToolbar(
         "kopi", "bunga", "musik", "indonesia"
     )
 
-    Column(
+    val effectiveCustomBackground = customBackgroundSettings
+        ?.sanitized()
+        ?.takeIf { it.hasImage && customBackgroundBitmap != null }
+    Box(
         modifier = modifier
+            .fillMaxWidth()
+            .background(Color(theme.backgroundColor))
+    ) {
+        if (effectiveCustomBackground != null && customBackgroundBitmap != null) {
+            Image(
+                bitmap = customBackgroundBitmap,
+                contentDescription = null,
+                contentScale = if (
+                    effectiveCustomBackground.fit == KeyboardBackgroundFit.FILL
+                ) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
+                alpha = effectiveCustomBackground.imageAlpha,
+                modifier = Modifier.matchParentSize()
+            )
+            if (effectiveCustomBackground.dimAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Color.Black.copy(alpha = effectiveCustomBackground.dimAlpha)
+                        )
+                )
+            }
+        }
+    Column(
+        modifier = Modifier
             .fillMaxWidth()
             .background(barBg)
     ) {
@@ -221,4 +265,5 @@ fun EmojiSearchToolbar(
             }
         }
     }
+}
 }

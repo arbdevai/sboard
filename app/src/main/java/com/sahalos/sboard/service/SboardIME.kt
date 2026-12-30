@@ -60,6 +60,8 @@ import com.sahalos.sboard.clipboard.SboardClipboardManager
 import com.sahalos.sboard.core.PassiveSuggestionEngine
 import com.sahalos.sboard.core.TextEditUtils
 import com.sahalos.sboard.data.CrashLogManager
+import com.sahalos.sboard.data.KeyboardBackgroundSettings
+import com.sahalos.sboard.data.KeyboardBackgroundStore
 import com.sahalos.sboard.data.SboardPreferences
 import com.sahalos.sboard.data.theme.InstalledTheme
 import com.sahalos.sboard.data.theme.ThemeStore
@@ -337,6 +339,24 @@ class SboardIME : InputMethodService(),
                 val longPressDelayMs by preferences.longPressDelayMs.collectAsStateWithLifecycle(initialValue = 300L)
                 val clips by clipboardManager.clips.collectAsStateWithLifecycle()
                 val recentEmojis by preferences.recentEmojis.collectAsStateWithLifecycle(initialValue = emptyList())
+                val keyboardBackground by preferences.keyboardBackground.collectAsStateWithLifecycle(
+                    initialValue = KeyboardBackgroundSettings()
+                )
+                var customBackgroundBitmap by remember {
+                    mutableStateOf<ImageBitmap?>(null)
+                }
+                LaunchedEffect(keyboardBackground.hasImage, keyboardBackground.imageVersion) {
+                    customBackgroundBitmap = if (keyboardBackground.hasImage) {
+                        withContext(Dispatchers.IO) {
+                            KeyboardBackgroundStore.loadBitmap(
+                                this@SboardIME,
+                                keyboardBackground.imageVersion
+                            )
+                        }
+                    } else {
+                        null
+                    }
+                }
 
                 var activeInstalledTheme by remember { mutableStateOf<InstalledTheme?>(null) }
                 var activeThemeIconBitmaps by remember {
@@ -400,6 +420,8 @@ class SboardIME : InputMethodService(),
                                 theme = activeTheme,
                                 themeIconBitmaps = activeIconBitmaps,
                                 themeBackgroundBitmap = activeBackgroundBitmap,
+                                customBackgroundBitmap = customBackgroundBitmap,
+                                customBackgroundSettings = keyboardBackground,
                                 suggestions = if (!enablePassiveSuggestions || isPasswordField || isNumberPadField || isPhonePadField) emptyList() else currentSuggestions,
                                 composingWord = currentComposingWord,
                                 bottomPaddingDp = bottomPadding,
@@ -516,7 +538,15 @@ class SboardIME : InputMethodService(),
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(activeTheme.backgroundColor))
+                                    .background(
+                                        if (keyboardBackground.hasImage &&
+                                            customBackgroundBitmap != null
+                                        ) {
+                                            Color.Transparent
+                                        } else {
+                                            Color(activeTheme.backgroundColor)
+                                        }
+                                    )
                             ) {
                                 EmojiSearchToolbar(
                                     query = emojiSearchQuery,
@@ -535,12 +565,26 @@ class SboardIME : InputMethodService(),
                                     },
                                     onQuickFilterClick = { tag ->
                                         emojiSearchQuery = tag
-                                    }
+                                    },
+                                    surfaceAlphaMultiplier = if (
+                                        keyboardBackground.hasImage &&
+                                        customBackgroundBitmap != null
+                                    ) {
+                                        keyboardBackground.keyAlphaMultiplier
+                                    } else {
+                                        1f
+                                    },
+                                    customBackgroundBitmap = customBackgroundBitmap,
+                                    customBackgroundSettings = keyboardBackground
                                 )
 
                                 SboardKeyboardView(
                                     modifierState = modifierState,
                                     theme = activeTheme,
+                                    themeIconBitmaps = activeIconBitmaps,
+                                    themeBackgroundBitmap = activeBackgroundBitmap,
+                                    customBackgroundBitmap = customBackgroundBitmap,
+                                    customBackgroundSettings = keyboardBackground,
                                     suggestions = emptyList(),
                                     bottomPaddingDp = bottomPadding,
                                     keyboardHeightRatio = heightRatio,
@@ -613,6 +657,10 @@ class SboardIME : InputMethodService(),
                                 SboardKeyboardView(
                                     modifierState = modifierState,
                                     theme = activeTheme,
+                                    themeIconBitmaps = activeIconBitmaps,
+                                    themeBackgroundBitmap = activeBackgroundBitmap,
+                                    customBackgroundBitmap = customBackgroundBitmap,
+                                    customBackgroundSettings = keyboardBackground,
                                     suggestions = emptyList(),
                                     bottomPaddingDp = previewBottomPaddingDp,
                                     keyboardHeightRatio = previewHeightRatio,

@@ -66,6 +66,7 @@ fun KeyView(
     modifierState: ModifierState,
     theme: SboardTheme,
     themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
+    keyBackgroundAlphaMultiplier: Float = 1f,
     actionImeLabel: String? = null,
     actionIconRes: Int = R.drawable.ic_enter,
     enableKeyPopup: Boolean = true,
@@ -144,12 +145,24 @@ fun KeyView(
         }
     }
 
-    val keyBgColor = if (isGesturePressed &&
+    val pressedAlphaFactor = if (isGesturePressed &&
         (key.type == KeyType.CHARACTER || perKeyColor != null)
     ) {
-        baseBgColor.copy(alpha = 0.82f)
+        0.82f
     } else {
-        baseBgColor
+        1f
+    }
+    val keyBgColor = if (keyBackgroundAlphaMultiplier >= 1f) {
+        // Tanpa latar pribadi perilaku lama persis, termasuk alpha tekan.
+        if (pressedAlphaFactor < 1f) {
+            baseBgColor.copy(alpha = 0.82f)
+        } else {
+            baseBgColor
+        }
+    } else {
+        baseBgColor.copy(
+            alpha = baseBgColor.alpha * keyBackgroundAlphaMultiplier * pressedAlphaFactor
+        )
     }
 
     val textColor = when (key.type) {
@@ -197,16 +210,32 @@ fun KeyView(
     // warna/gradasi per tombol supaya statusnya selalu terlihat.
     val keyBrush: Brush? = when {
         perKeyGradient != null && perKeyGradient.size >= 2 && !modifierActive ->
-            Brush.horizontalGradient(perKeyGradient.map { Color(it) })
+            Brush.horizontalGradient(perKeyGradient.map { color ->
+                Color(color).copy(alpha = Color(color).alpha * keyBackgroundAlphaMultiplier)
+            })
         key.type == KeyType.ACTION && theme.enterGradientColors.size >= 2 ->
-            Brush.horizontalGradient(theme.enterGradientColors.map { Color(it) })
+            Brush.horizontalGradient(theme.enterGradientColors.map { color ->
+                Color(color).copy(alpha = Color(color).alpha * keyBackgroundAlphaMultiplier)
+            })
         key.type == KeyType.SPACE ->
-            gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
+            gradientBrush(
+                theme.spaceGradientTopColor,
+                theme.spaceGradientBottomColor,
+                keyBackgroundAlphaMultiplier
+            )
         key.type == KeyType.CHARACTER && !isAccentKey && perKeyColor == null ->
-            gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
+            gradientBrush(
+                theme.keyGradientTopColor,
+                theme.keyGradientBottomColor,
+                keyBackgroundAlphaMultiplier
+            )
         isFunctionKey && !modifierActive && perKeyColor == null &&
             !(key.type == KeyType.ACTION && theme.actionKeyColor != 0L) ->
-            gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
+            gradientBrush(
+                theme.actionGradientTopColor,
+                theme.actionGradientBottomColor,
+                keyBackgroundAlphaMultiplier
+            )
         else -> null
     }
     val effectiveTextColor = when {
@@ -332,8 +361,14 @@ fun KeyView(
                         Modifier.shadow(
                             theme.keyGlowStrengthDp.dp,
                             shape = shape,
-                            ambientColor = Color(theme.keyGlowColor),
-                            spotColor = Color(theme.keyGlowColor)
+                            ambientColor = Color(theme.keyGlowColor).copy(
+                                alpha = Color(theme.keyGlowColor).alpha *
+                                    keyBackgroundAlphaMultiplier
+                            ),
+                            spotColor = Color(theme.keyGlowColor).copy(
+                                alpha = Color(theme.keyGlowColor).alpha *
+                                    keyBackgroundAlphaMultiplier
+                            )
                         )
                     } else {
                         Modifier.shadow(theme.keyElevationDp.dp, shape = shape)
@@ -350,13 +385,21 @@ fun KeyView(
                         theme.keyBorderGradientColors.size >= 2 -> Modifier.border(
                             theme.keyBorderWidthDp.dp,
                             Brush.horizontalGradient(
-                                theme.keyBorderGradientColors.map { Color(it) }
+                                theme.keyBorderGradientColors.map { color ->
+                                    Color(color).copy(
+                                        alpha = Color(color).alpha *
+                                            keyBackgroundAlphaMultiplier
+                                    )
+                                }
                             ),
                             shape
                         )
                         theme.keyBorderColor != 0L -> Modifier.border(
                             theme.keyBorderWidthDp.dp,
-                            Color(theme.keyBorderColor),
+                            Color(theme.keyBorderColor).copy(
+                                alpha = Color(theme.keyBorderColor).alpha *
+                                    keyBackgroundAlphaMultiplier
+                            ),
                             shape
                         )
                         else -> Modifier

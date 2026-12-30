@@ -44,12 +44,17 @@ fun FnRowView(
     hasSelection: Boolean = false,
     onAltToggle: () -> Unit,
     onFunctionKeyClick: (Int) -> Unit,
+    surfaceAlphaMultiplier: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     val navKeys = KeyLayoutProvider.getTerminalNavRow()
     val fnKeys = KeyLayoutProvider.getFunctionKeysRow()
-    val barBgColor = Color(theme.surfaceColor)
-    val keyBgColor = Color(theme.keyBackgroundColor)
+    val barBgColor = Color(theme.surfaceColor).copy(
+        alpha = Color(theme.surfaceColor).alpha * surfaceAlphaMultiplier
+    )
+    val keyBgColor = Color(theme.keyBackgroundColor).copy(
+        alpha = Color(theme.keyBackgroundColor).alpha * surfaceAlphaMultiplier
+    )
     val textColor = Color(theme.keyTextColor)
     val accentColor = Color(theme.accentColor)
     val coroutineScope = rememberCoroutineScope()
@@ -80,8 +85,8 @@ fun FnRowView(
                 val isHomeEnd = key.code in listOf(122, 123)
 
                 val bg = when {
-                    isAltKey && isAltActive -> accentColor.copy(alpha = 0.22f)
-                    isSelectionActive && (isArrow || isHomeEnd) -> accentColor.copy(alpha = 0.20f)
+                    isAltKey && isAltActive -> accentColor.copy(alpha = 0.22f * surfaceAlphaMultiplier)
+                    isSelectionActive && (isArrow || isHomeEnd) -> accentColor.copy(alpha = 0.20f * surfaceAlphaMultiplier)
                     else -> keyBgColor
                 }
 
@@ -132,7 +137,7 @@ fun FnRowView(
                         .then(
                             when {
                                 isAltKey && isAltActive -> Modifier.border(1.dp, accentColor, RoundedCornerShape(4.dp))
-                                isSelectionActive && (isArrow || isHomeEnd) -> Modifier.border(1.dp, accentColor.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                                isSelectionActive && (isArrow || isHomeEnd) -> Modifier.border(1.dp, accentColor.copy(alpha = 0.7f * surfaceAlphaMultiplier), RoundedCornerShape(4.dp))
                                 else -> Modifier
                             }
                         )

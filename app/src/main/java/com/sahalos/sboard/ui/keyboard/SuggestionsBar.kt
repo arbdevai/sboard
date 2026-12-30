@@ -78,9 +78,12 @@ fun SuggestionsBar(
     onSelectHandleChange: (SelectionHandle) -> Unit = {},
     onDeselectClick: () -> Unit = {},
     themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
+    surfaceAlphaMultiplier: Float = 1f,
     modifier: Modifier = Modifier
 ) {
-    val barBgColor = Color(theme.surfaceColor)
+    val barBgColor = Color(theme.surfaceColor).copy(
+        alpha = Color(theme.surfaceColor).alpha * surfaceAlphaMultiplier
+    )
     val textColor = Color(theme.keyTextColor)
     val accentColor = Color(theme.accentColor)
 
@@ -106,7 +109,7 @@ fun SuggestionsBar(
                     .then(
                         if (isCtrlLocked) {
                             Modifier
-                                .background(accentColor.copy(alpha = 0.22f))
+                                .background(accentColor.copy(alpha = 0.22f * surfaceAlphaMultiplier))
                                 .border(1.dp, accentColor, RoundedCornerShape(6.dp))
                         } else {
                             Modifier
@@ -133,7 +136,7 @@ fun SuggestionsBar(
                     .then(
                         if (isCapsLock) {
                             Modifier
-                                .background(accentColor.copy(alpha = 0.22f))
+                                .background(accentColor.copy(alpha = 0.22f * surfaceAlphaMultiplier))
                                 .border(1.dp, accentColor, RoundedCornerShape(6.dp))
                         } else {
                             Modifier
@@ -199,7 +202,10 @@ fun SuggestionsBar(
                             .fillMaxHeight(0.85f)
                             .clip(RoundedCornerShape(6.dp))
                             .background(
-                                if (isStartActive) accentColor.copy(alpha = 0.25f) else Color(theme.keyBackgroundColor)
+                                if (isStartActive) accentColor.copy(alpha = 0.25f * surfaceAlphaMultiplier) else Color(theme.keyBackgroundColor).copy(
+                                        alpha = Color(theme.keyBackgroundColor).alpha *
+                                            surfaceAlphaMultiplier
+                                    )
                             )
                             .then(
                                 if (isStartActive) {
@@ -227,7 +233,10 @@ fun SuggestionsBar(
                             .fillMaxHeight(0.85f)
                             .clip(RoundedCornerShape(6.dp))
                             .background(
-                                if (isEndActive) accentColor.copy(alpha = 0.25f) else Color(theme.keyBackgroundColor)
+                                if (isEndActive) accentColor.copy(alpha = 0.25f * surfaceAlphaMultiplier) else Color(theme.keyBackgroundColor).copy(
+                                        alpha = Color(theme.keyBackgroundColor).alpha *
+                                            surfaceAlphaMultiplier
+                                    )
                             )
                             .then(
                                 if (isEndActive) {
@@ -253,7 +262,9 @@ fun SuggestionsBar(
                         modifier = Modifier
                             .fillMaxHeight(0.85f)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(theme.keyBackgroundColor))
+                            .background(
+                                    Color(theme.keyBackgroundColor)
+                                )
                             .clickable { onDeselectClick() }
                             .padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center
@@ -321,13 +332,16 @@ fun SuggestionsBar(
                             .fillMaxHeight(0.85f)
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.18f)
-                                else Color(theme.keyBackgroundColor)
+                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.18f * surfaceAlphaMultiplier)
+                                else Color(theme.keyBackgroundColor).copy(
+                                        alpha = Color(theme.keyBackgroundColor).alpha *
+                                            surfaceAlphaMultiplier
+                                    )
                             )
                             .border(
                                 1.dp,
-                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.55f)
-                                else textColor.copy(alpha = 0.18f),
+                                if (isDomainOrShortcut || isMiddleHighlighted) accentColor.copy(alpha = 0.55f * surfaceAlphaMultiplier)
+                                else textColor.copy(alpha = 0.18f * surfaceAlphaMultiplier),
                                 RoundedCornerShape(8.dp)
                             )
                             .clickable { onSuggestionClick(word) }
