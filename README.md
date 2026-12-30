@@ -45,7 +45,9 @@ memilih APK yang cocok dengan Android pengunjung).
   dan diimpor sebagai satu berkas `.sboardtheme` berisi data tema + ikon; berkas
   tema menyatakan versi aplikasi minimumnya, dan efek tema (garis tepi, glow,
   warna per tombol, gambar latar) adalah data, jadi tema baru tidak butuh
-  update APK.
+  update APK. Halaman Tema di Pengaturan menampilkan grid kartu dengan
+  pratinjau keyboard mini; tema tambahan bisa diunduh dari
+  [galeri tema](https://arbdevai.github.io/sboard/themes/).
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP

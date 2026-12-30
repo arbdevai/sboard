@@ -1946,3 +1946,48 @@
       lama tanpa deklarasi di aplikasi 1.0.52), bukan di HP;
       (4) mengetik/saran kata tidak tambah delay; (5) update
       in-app dari v1.0.53; (6) legacy Android 5/J1 Ace.
+  - **Entri 60 — v1.0.55: halaman Tema grid + galeri web
+    (2026-12-30).**
+    - **Halaman Tema (Bag.1):** pilihan tema pindah dari kartu geser
+      horizontal kecil di Tampilan & Tata Letak ke halaman sendiri
+      "Tema Keyboard" (mockup varian A grid 2 kolom pilihan user,
+      target orang awam). Entri masuk menampilkan nama tema yang
+      sedang dipakai. Kartu semua tema (bawaan + impor) dengan
+      pratinjau keyboard mini yang digambar dari data tema (warna/
+      gradasi, bentuk sudut/clip/pill, garis tepi, glow, tombol
+      aksen/per-tombol, hazard stripe, ikon asli, gambar latar) —
+      bukan gambar statis, jadi tema impor apa pun pratinjaunya
+      akurat. Ketuk kartu langsung memakai tema; tema aktif
+      berbingkai biru + "✓ Aktif". Menu titik tiga: Ekspor untuk
+      tema mana pun (sebelumnya hanya tema aktif), Hapus khusus
+      tema impor termasuk yang tidak aktif (sebelumnya hanya yang
+      aktif; menghapus yang aktif tetap jatuh ke OLED Black, tema
+      bawaan tetap tidak bisa dihapus). Tombol "Impor tema" memakai
+      alur import lama termasuk peringatan minAppVersion; impor
+      dari ketuk berkas juga mendarat di halaman Tema. Tombol
+      "Unduh tema lain" membuka galeri web; URL-nya satu konstanta
+      THEME_GALLERY_URL supaya tujuannya mudah diganti (user sedang
+      mempertimbangkan galeri di dalam aplikasi). Perbaikan kecil:
+      export tema impor hybrid yang merujuk aset bawaan kini
+      mengambil ikon dari resources, sebelumnya gagal. Unit test
+      aturan menu kartu (bawaan tidak pernah bisa dihapus).
+    - **Galeri web (Bag.2):** `docs/themes/index.html` statis tanpa
+      framework, desain mengikuti landing page, kartu netral.
+      Isi: cara pasang untuk orang awam (unduh berkas, ketuk
+      berkas atau Pengaturan → Tampilan & Tata Letak → Tema
+      Keyboard → Impor tema), kartu Cyber Mecha (butuh Sboard
+      1.0.53+) dan RGB Neon (1.0.54+) dengan pratinjau PNG yang
+      sudah ada dan tombol unduh .sboardtheme. Terverifikasi
+      sesudah push: https://arbdevai.github.io/sboard/themes/ dan
+      kedua berkas unduhan HTTP 200.
+    - **Per bagian:** Bag.1 halaman Tema (remote `36d7e06`, CI run
+      52683084998 success), Bag.2 galeri web (remote `507e440`, CI
+      run 52683947617 success), Bag.3 rilis ini (versionCode modern
+      10055, legacy 60055).
+    - **Verifikasi user (pending):** update ke v1.0.55 -> (1) grid
+      halaman Tema tampil seperti mockup; (2) pratinjau akurat
+      untuk tema impor (RGB Neon); (3) ketuk kartu ganti tema;
+      (4) ekspor dari kartu tema yang tidak aktif; (5) hapus tema
+      impor yang tidak aktif; (6) tombol Unduh tema lain membuka
+      galeri; (7) impor dari halaman Tema; (8) update in-app dari
+      v1.0.54; (9) legacy Android 5/J1 Ace.
