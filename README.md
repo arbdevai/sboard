@@ -40,13 +40,14 @@ memilih APK yang cocok dengan Android pengunjung).
 - **Pintasan teks** — ketik singkatan, tekan spasi, teks panjang langsung
   mengembang (mis. `akunpro` → alamat email).
 - **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai
-  dan Cuaca 3D bergambar ikon cuaca clay di tiap tombol.
+  dan Cuaca 3D bergambar ikon cuaca clay di tiap tombol. Tema bisa diekspor
+  dan diimpor sebagai satu berkas `.sboardtheme` berisi data tema + ikon.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
   dan bisa dilihat / dibagikan / dihapus dari Pengaturan. Tidak dikirim
   ke mana pun.
-- **Ringan** — APK modern ±5,4 MB, legacy ±2,9 MB (R8 + shrink resources aktif).
+- **Ringan** — APK modern ±3,9 MB, legacy ±2,1 MB (R8 + shrink resources aktif).
 
 ## Varian Legacy (Android 5–9)
 

@@ -1738,3 +1738,79 @@
       tombol; (2) mengetik tidak tambah delay; (3) saran kata
       utuh; (4) tema lama tidak berubah; (5) update in-app dari
       v1.0.50 berhasil.
+
+  - **Entri 57 — v1.0.52: import/export tema (2026-12-30).**
+    - **Format berkas:** satu berkas `.sboardtheme` (ekstensi lama
+      `.sboard-theme` tetap diterima saat import) berupa arsip ZIP
+      berisi `theme.json` (`formatVersion: 1`, data `SboardTheme`,
+      `author` opsional) dan ikon WebP/PNG yang dirujuk `keyIconMap`
+      di folder `icons/`. JSON saja tidak dipakai karena ikon custom
+      harus ikut dalam satu berkas yang bisa dibagikan.
+    - **Export:** Pengaturan > Tampilan > Berkas Tema > "Ekspor tema
+      aktif" memakai SAF CreateDocument; nama berkas dari nama tema
+      (mis. `Cuaca-3D.sboardtheme`). Tema bawaan termasuk Cuaca 3D
+      men-bundle ikon dari resources; tema hasil import men-bundle
+      ikon dari folder tema dan mengembalikan id/nama aslinya.
+      Share intent tidak ditambah: SAF simpan-ke-lokasi-pilihan
+      konsisten dengan cadangan JSON dan berkas hasilnya bebas
+      dibagikan dari file manager.
+    - **Import:** Pengaturan > Tampilan > Berkas Tema > "Impor tema"
+      memakai SAF OpenDocument. Berkas divalidasi dulu, lalu user
+      melihat dialog konfirmasi nama/penulis/jumlah ikon; tema hanya
+      dipasang sesudah user menekan "Pasang tema", lalu langsung
+      aktif. File `.sboardtheme`/`.sboard-theme` yang diketuk dari
+      file manager/browser masuk jalur validasi + konfirmasi yang
+      sama lewat intent filter VIEW (content/file); tidak pernah
+      langsung terpasang diam-diam. Catatan: sebagian file
+      manager/browser memberi content URI tanpa nama berkas di path,
+      sehingga Sboard mungkin tidak muncul sebagai pilihan; jalur
+      pasti tetap "Impor tema" dari Pengaturan.
+    - **Keamanan/validasi:** berkas maksimal 5 MB; `theme.json`
+      maksimal 256 KB; ikon maksimal 64, tiap ikon maksimal 1 MB,
+      total ikon maksimal 4 MB, dimensi maksimal 512x512 dan harus
+      benar-benar bisa di-decode Android. Entri ZIP selain
+      `theme.json` dan `icons/<nama-aman>.webp|png` ditolak
+      (anti zip-slip), entri ganda ditolak, ikon hilang/ekstra
+      ditolak, magic byte harus cocok ekstensi, `formatVersion`
+      asing ditolak, JSON rusak ditolak, field asing diabaikan.
+      Berkas tema murni data + gambar; tidak ada code dijalankan.
+      Kegagalan import/export/hapus selalu tampil sebagai status +
+      Toast dengan alasannya.
+    - **Penyimpanan & bentrok id:** tema import tersimpan di
+      `filesDir/themes/imported_<slug-id-asli>_<hash-isi>/`
+      (`metadata.json` + `icons/`). Id terpasang selalu unik dan
+      tidak pernah menimpa tema bawaan; import berkas yang sama
+      persis tidak membuat duplikat, isi berbeda dengan id asli
+      sama menjadi tema terpisah. Tema import muncul di pemilih
+      tema dengan label "Impor" dan pratinjau ikonnya; tema bawaan
+      berlabel "Bawaan". Hanya tema impor aktif yang bisa dihapus
+      (dengan konfirmasi, keyboard kembali ke OLED Black); tema
+      bawaan tidak bisa dihapus.
+    - **Render/performa:** ikon import di-decode sekali (di-sample
+      maksimal 256px) dan di-cache terbatas 48 bitmap; tidak ada
+      decode per ketikan. Saran kata/dictionary/Trie dan tampilan
+      tiga tema bawaan tidak berubah. SAF, `java.util.zip`, dan
+      decode WebP/PNG aman di legacy minSdk 21; tidak ada API di
+      atas 21 yang ditambahkan tanpa guard.
+    - **Cadangan JSON:** backup yang sudah ada hanya menyimpan
+      `themeId` pilihan, bukan file tema impor. Memulihkan backup
+      di HP yang belum punya tema impor itu membuat keyboard jatuh
+      ke OLED Black; berkas `.sboardtheme` perlu diimpor terpisah.
+    - **Per bagian:** Bag.1 format + export (commit remote
+      `c206365`, CI run 52644128160 success), Bag.2 import +
+      penyimpanan + pemilih tema + intent filter (remote `55dd871`,
+      CI run 52645088750 success), Bag.3 rilis ini (versionCode
+      modern 10052, legacy 60052). Unit test: round-trip Cuaca 3D
+      identik termasuk `keyIconMap`/gradasi/ikon, tema warna tanpa
+      ikon, zip-slip ditolak, versi format asing ditolak, JSON
+      rusak ditolak, berkas kebesaran ditolak, field asing
+      diabaikan, ikon hilang ditolak, dimensi ikon kebesaran
+      ditolak.
+    - **Verifikasi user (pending):** update ke v1.0.52 -> (1) ekspor
+      Cuaca 3D jadi berkas, pilih tema lain, impor berkas itu lagi
+      sampai temanya balik identik; (2) ketuk berkas `.sboardtheme`
+      dari file manager -> dialog konfirmasi muncul, tidak langsung
+      terpasang; (3) impor berkas rusak -> ditolak dengan pesan
+      jelas; (4) tema bawaan tidak ada tombol hapus, tema impor
+      aktif bisa dihapus; (5) mengetik/saran kata tidak berubah;
+      (6) update in-app dari v1.0.51 berhasil.
