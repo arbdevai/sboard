@@ -2136,13 +2136,18 @@
       aplikasi atau galeri web, tanpa update APK berikutnya untuk
       tema galeri baru.
     - **Per bagian:** Bag.1 format generik (remote `7bad655` +
-      `27a89af`), Bag.2 tema Pita (remote `eebbba8`, CI run
+      `27a89af`), Bag.2 tema Pita (remote `a57a956`, CI run
       52698203126 success, katalog + kedua berkas Pita terverifikasi
-      HTTP 200), Bag.3 rilis ini (versionCode modern 10057, legacy
-      60057; remote/CI/ukuran diisi commit docs penutup sesudah
-      artefak terverifikasi).
-    - **Artefak:** diisi commit docs penutup sesudah APK unduhan
-      release terverifikasi.
+      HTTP 200), Bag.3 rilis ini (remote `db4c75a`, CI run
+      52698659503 success, versionCode modern 10057, legacy 60057).
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.57 terbit (bukan draft), kedua APK ada, minSdk modern 29 /
+      legacy 21, versionCode 10057/60057, versionName 1.0.57,
+      native-code arm64-v8a + armeabi-v7a + x86_64 (ketiga .so di
+      lib/armeabi-v7a/). Ukuran vs v1.0.56: modern 4.124.755 byte
+      (dari 4.108.371, +16.384), legacy 2.146.678 byte (dari
+      2.143.533, +3.145). URL katalog dan kedua berkas Pita
+      terverifikasi HTTP 200 sesudah rilis (269.182 / 269.171 byte).
     - **Verifikasi user (pending):** update ke v1.0.57 -> (1) pasang
       Pita Hitam + Pita Susu dari galeri, tampilan akhir sesuai
       referensi (kucing pita di spasi, strip stiker saat tidak ada
