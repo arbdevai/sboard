@@ -2061,3 +2061,32 @@
       benar; (5) offline: pesan jelas + Coba lagi, katalog tersimpan
       tetap tampil; (6) batal unduhan aman; (7) update in-app dari
       v1.0.55; (8) legacy Android 5/J1 Ace.
+  - **Entri 62 — perluasan format tema generik (persiapan v1.0.57,
+    Bag.1, belum rilis):** tiga celah format v1.0.56 ditutup sebagai
+    data generik, tanpa code khusus tema dan tanpa cek id tema.
+    (1) `spaceIconAsset`: stiker tombol spasi (ter-bundle atau aset
+    bawaan hybrid); ikon ter-resolve menggantikan teks "Sboard" + awan,
+    kosong/gagal = perilaku lama persis. (2) Label peran stabil tombol
+    fungsi di peta per tombol yang sudah ada (`keyIconMap`/
+    `keyColorMap`/`keyTextColorMap`/`keyGradientMap`): `shift`,
+    `backspace`, `sym` (?123/ABC/123/halaman simbol 2), `emoji`,
+    `enter` (alias `action`, `enter` menang) — label tampil fungsi
+    berubah antar mode jadi tidak dipakai. Prioritas latar: gradasi
+    per tombol > gradasi enter > warna per tombol > `actionKeyColor` >
+    gradasi aksi bersama; keadaan modifier aktif tetap menang atas
+    warna/gradasi per tombol; label IME enter menang atas ikon tema.
+    Label asing tidak ditolak (pola label bebas lama), hanya tidak
+    pernah cocok. (3) `suggestionStripIcons` (maks 12, boleh berulang):
+    strip dekoratif tengah bilah saran HANYA saat tidak ada saran dan
+    tidak ada seleksi, diputuskan fungsi murni `suggestionStripContent`
+    (seleksi > saran > strip > teks lama); saran tidak pernah
+    berkurang. Render keyboard + pratinjau mini halaman Tema membaca
+    field baru; bitmap lewat cache `ThemeStore.loadIconBitmaps` yang
+    kini memuat semua aset terujuk kecuali gambar latar (decode sekali,
+    nol biaya per ketikan). Validasi import: nama aset aman, strip
+    maks 12, aset field baru wajib ada di bundle atau nama bawaan
+    dikenal, ekstra tetap ditolak; export membundel aset field baru
+    lewat `referencedAssetNames`. `minAppVersion` terhitung 1.0.57 dari
+    tiap fitur baru; tema lama tetap versi lamanya. Versi aplikasi
+    TIDAK dinaikkan di bagian ini (rilis v1.0.57 bagian berikutnya,
+    sesudah aset/tema Pita).

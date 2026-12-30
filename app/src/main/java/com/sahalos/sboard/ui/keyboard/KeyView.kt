@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
@@ -53,6 +56,7 @@ import com.sahalos.sboard.model.KeyModel
 import com.sahalos.sboard.model.KeyType
 import com.sahalos.sboard.model.ModifierState
 import com.sahalos.sboard.model.SboardTheme
+import com.sahalos.sboard.model.ThemeKeyLabels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -91,7 +95,11 @@ fun KeyView(
     }
     val isAccentKey = key.type == KeyType.CHARACTER &&
         key.primaryLabel.lowercase() in accentLabels
-    // Efek generik per tombol dari data tema (v1.0.54)
+    // Efek generik per tombol dari data tema (v1.0.54; label fungsi
+    // shift/backspace/sym/emoji/enter sejak v1.0.57, lihat ThemeKeyLabels)
+    val keyIconMap = remember(theme.keyIconMap) {
+        theme.keyIconMap.mapKeys { it.key.lowercase() }
+    }
     val keyColorMap = remember(theme.keyColorMap) {
         theme.keyColorMap.mapKeys { it.key.lowercase() }
     }
@@ -101,9 +109,12 @@ fun KeyView(
     val keyGradientMap = remember(theme.keyGradientMap) {
         theme.keyGradientMap.mapKeys { it.key.lowercase() }
     }
-    val labelLower = key.primaryLabel.lowercase()
-    val perKeyColor = if (key.type == KeyType.CHARACTER) keyColorMap[labelLower] else null
-    val perKeyTextColor = if (key.type == KeyType.CHARACTER) keyTextColorMap[labelLower] else null
+    val perKeyColor = ThemeKeyLabels.mapValue(keyColorMap, key.type, key.primaryLabel)
+    val perKeyTextColor = ThemeKeyLabels.mapValue(keyTextColorMap, key.type, key.primaryLabel)
+    val perKeyGradient = ThemeKeyLabels.mapValue(keyGradientMap, key.type, key.primaryLabel)
+    val modifierActive = (key.type == KeyType.SHIFT && (modifierState.isShifted || modifierState.isCapsLock)) ||
+        (key.type == KeyType.CTRL && modifierState.isCtrlActive) ||
+        (key.type == KeyType.FN && modifierState.isFnActive)
     val themeFontWeight = when (theme.keyTextStyle) {
         "bold", "bold_italic" -> FontWeight.Bold
         else -> null
@@ -114,12 +125,16 @@ fun KeyView(
     }
 
     val baseBgColor = when (key.type) {
-        KeyType.ACTION -> if (theme.actionKeyColor != 0L) {
-            Color(theme.actionKeyColor)
-        } else {
-            Color(theme.keyActionColor)
+        KeyType.ACTION -> when {
+            perKeyColor != null -> Color(perKeyColor)
+            theme.actionKeyColor != 0L -> Color(theme.actionKeyColor)
+            else -> Color(theme.keyActionColor)
         }
-        KeyType.SHIFT -> if (modifierState.isShifted || modifierState.isCapsLock) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
+        KeyType.SHIFT -> when {
+            modifierState.isShifted || modifierState.isCapsLock -> Color(theme.accentColor)
+            perKeyColor != null -> Color(perKeyColor)
+            else -> Color(theme.keyBackgroundColor)
+        }
         KeyType.CTRL -> if (modifierState.isCtrlActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         KeyType.FN -> if (modifierState.isFnActive) Color(theme.accentColor) else Color(theme.keyBackgroundColor)
         else -> when {
@@ -129,7 +144,9 @@ fun KeyView(
         }
     }
 
-    val keyBgColor = if (isGesturePressed && key.type == KeyType.CHARACTER) {
+    val keyBgColor = if (isGesturePressed &&
+        (key.type == KeyType.CHARACTER || perKeyColor != null)
+    ) {
         baseBgColor.copy(alpha = 0.82f)
     } else {
         baseBgColor
@@ -143,43 +160,57 @@ fun KeyView(
         KeyType.CTRL -> if (modifierState.isCtrlActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         KeyType.FN -> if (modifierState.isFnActive) (if (theme.isDark) Color(0xFF000000) else Color.White) else Color(theme.keyTextColor)
         else -> when {
-            perKeyTextColor != null -> Color(perKeyTextColor)
             isAccentKey && theme.accentKeyTextColor != 0L -> Color(theme.accentKeyTextColor)
             else -> Color(theme.keyTextColor)
         }
     }
 
     // --- Tema bergambar: semua keputusan dari data tema, bukan id tema ---
-    val keyIconAsset = if (key.type == KeyType.CHARACTER) {
-        theme.keyIconMap[key.primaryLabel.lowercase()]
-    } else {
-        null
-    }
+    val keyIconAsset = ThemeKeyLabels.mapValue(keyIconMap, key.type, key.primaryLabel)
     val keyIconBitmap = keyIconAsset?.let { themeIconBitmaps[it] }
     val keyIconRes = if (keyIconBitmap == null) {
         keyIconAsset?.let { themeAssetRes(it) }
     } else {
         null
     }
+    val hasKeyIcon = keyIconBitmap != null || keyIconRes != null
+    // Stiker spasi (v1.0.57): ikon ter-resolve menggantikan teks + awan;
+    // kosong atau aset tidak ketemu = perilaku lama persis.
+    val spaceIconAsset = if (key.type == KeyType.SPACE &&
+        theme.spaceIconAsset.isNotEmpty()
+    ) {
+        theme.spaceIconAsset
+    } else {
+        null
+    }
+    val spaceIconBitmap = spaceIconAsset?.let { themeIconBitmaps[it] }
+    val spaceIconRes = if (spaceIconBitmap == null) {
+        spaceIconAsset?.let { themeAssetRes(it) }
+    } else {
+        null
+    }
+    val hasSpaceIcon = spaceIconBitmap != null || spaceIconRes != null
     val isFunctionKey = key.type != KeyType.CHARACTER && key.type != KeyType.SPACE
-    val modifierActive = (key.type == KeyType.SHIFT && (modifierState.isShifted || modifierState.isCapsLock)) ||
-        (key.type == KeyType.CTRL && modifierState.isCtrlActive) ||
-        (key.type == KeyType.FN && modifierState.isFnActive)
+    // Prioritas latar tombol: gradasi per tombol > gradasi enter >
+    // warna per tombol > actionKeyColor > gradasi aksi bersama.
+    // Keadaan modifier aktif (shift/caps/ctrl/fn) tetap menang atas
+    // warna/gradasi per tombol supaya statusnya selalu terlihat.
     val keyBrush: Brush? = when {
-        key.type == KeyType.CHARACTER && keyGradientMap[labelLower] != null ->
-            Brush.horizontalGradient(keyGradientMap.getValue(labelLower).map { Color(it) })
+        perKeyGradient != null && perKeyGradient.size >= 2 && !modifierActive ->
+            Brush.horizontalGradient(perKeyGradient.map { Color(it) })
         key.type == KeyType.ACTION && theme.enterGradientColors.size >= 2 ->
             Brush.horizontalGradient(theme.enterGradientColors.map { Color(it) })
         key.type == KeyType.SPACE ->
             gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
         key.type == KeyType.CHARACTER && !isAccentKey && perKeyColor == null ->
             gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
-        isFunctionKey && !modifierActive &&
+        isFunctionKey && !modifierActive && perKeyColor == null &&
             !(key.type == KeyType.ACTION && theme.actionKeyColor != 0L) ->
             gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
         else -> null
     }
     val effectiveTextColor = when {
+        perKeyTextColor != null && !modifierActive -> Color(perKeyTextColor)
         key.type == KeyType.ACTION && theme.enterGradientColors.size >= 2 &&
             theme.accentKeyTextColor != 0L -> Color(theme.accentKeyTextColor)
         keyBrush != null && (isFunctionKey || key.type == KeyType.SPACE) -> Color.White
@@ -336,6 +367,7 @@ fun KeyView(
             // Umpan balik tekan untuk tombol bergradasi (tema warna lama memakai alpha di atas)
             if (isGesturePressed &&
                 ((keyBrush != null && key.type == KeyType.CHARACTER) ||
+                    (perKeyGradient != null && isFunctionKey) ||
                     (key.type == KeyType.ACTION &&
                         (theme.actionKeyColor != 0L || theme.enterGradientColors.size >= 2)))
             ) {
@@ -347,7 +379,7 @@ fun KeyView(
             }
 
             // Awan spasi tema bergambar (gambar statis, digambar sekali per komposisi)
-            if (key.type == KeyType.SPACE && theme.spaceClouds) {
+            if (key.type == KeyType.SPACE && theme.spaceClouds && !hasSpaceIcon) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cloud = Color.White.copy(alpha = 0.92f)
                     drawOval(cloud, Offset(size.width * 0.02f, size.height * 0.72f), Size(size.width * 0.30f, size.height * 0.55f))
@@ -380,23 +412,33 @@ fun KeyView(
             // Primary content
             when (key.type) {
                 KeyType.SHIFT -> {
-                    val iconRes = if (modifierState.isCapsLock) R.drawable.ic_caps_lock else R.drawable.ic_shift
-                    Icon(
-                        painter = painterResource(id = iconRes),
-                        contentDescription = "Shift",
-                        tint = effectiveTextColor,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (hasKeyIcon) {
+                        ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
+                    } else {
+                        val iconRes = if (modifierState.isCapsLock) R.drawable.ic_caps_lock else R.drawable.ic_shift
+                        Icon(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = "Shift",
+                            tint = effectiveTextColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 KeyType.BACKSPACE -> {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_backspace),
-                        contentDescription = "Backspace",
-                        tint = effectiveTextColor,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (hasKeyIcon) {
+                        ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
+                    } else {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_backspace),
+                            contentDescription = "Backspace",
+                            tint = effectiveTextColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 KeyType.ACTION -> {
+                    // Label IME (mis. Kirim/Cari) menang atas ikon tema:
+                    // artinya fungsional, tidak boleh hilang oleh dekorasi.
                     if (actionImeLabel != null) {
                         Text(
                             text = actionImeLabel,
@@ -404,6 +446,8 @@ fun KeyView(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                    } else if (hasKeyIcon) {
+                        ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
                     } else {
                         Icon(
                             painter = painterResource(id = actionIconRes),
@@ -414,20 +458,32 @@ fun KeyView(
                     }
                 }
                 KeyType.SPACE -> {
-                    Text(
-                        text = "Sboard",
-                        color = effectiveTextColor.copy(alpha = if (theme.spaceClouds) 0.9f else 0.45f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    if (hasSpaceIcon) {
+                        ThemeAssetImage(
+                            spaceIconBitmap,
+                            spaceIconRes,
+                            Modifier.height(30.dp).widthIn(max = 96.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "Sboard",
+                            color = effectiveTextColor.copy(alpha = if (theme.spaceClouds) 0.9f else 0.45f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
                 KeyType.EMOJI -> {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_emoji),
-                        contentDescription = "Emoji",
-                        tint = effectiveTextColor,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (hasKeyIcon) {
+                        ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
+                    } else {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_emoji),
+                            contentDescription = "Emoji",
+                            tint = effectiveTextColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 else -> {
                     val displayText = if (modifierState.isShifted || modifierState.isCapsLock) {
@@ -435,7 +491,11 @@ fun KeyView(
                     } else {
                         key.primaryLabel
                     }
-                    if (keyIconBitmap != null || keyIconRes != null) {
+                    if (hasKeyIcon && key.type != KeyType.CHARACTER) {
+                        // Ikon tombol fungsi (mis. sym): ikon saja, label
+                        // tampilnya berubah antar mode jadi tidak ditumpuk.
+                        ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
+                    } else if (hasKeyIcon) {
                         // Tema bergambar: ikon di atas, huruf kecil di bawah.
                         // Ikon bawaan via painterResource; ikon import berupa
                         // bitmap yang sudah di-decode sekali dan di-cache.
@@ -443,19 +503,7 @@ fun KeyView(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            if (keyIconBitmap != null) {
-                                Image(
-                                    bitmap = keyIconBitmap,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                            } else if (keyIconRes != null) {
-                                Image(
-                                    painter = painterResource(id = keyIconRes),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                            }
+                            ThemeAssetImage(keyIconBitmap, keyIconRes, Modifier.size(25.dp))
                             Text(
                                 text = displayText.uppercase(),
                                 color = effectiveTextColor,
@@ -658,3 +706,26 @@ internal fun gradientBrush(topColor: Long, bottomColor: Long): Brush? {
  * tema hasil impor nanti membawa nama asetnya sendiri tanpa ubah jalur render.
  */
 internal fun themeAssetRes(assetName: String): Int? = BuiltInThemeAssets.resId(assetName)
+
+/**
+ * Gambar aset tema: bitmap hasil import yang sudah di-decode sekali dan
+ * di-cache, atau drawable bawaan APK untuk rujukan hybrid.
+ */
+@Composable
+internal fun ThemeAssetImage(bitmap: ImageBitmap?, resId: Int?, modifier: Modifier = Modifier) {
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else if (resId != null) {
+        Image(
+            painter = painterResource(id = resId),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    }
+}

@@ -1,10 +1,12 @@
 package com.sahalos.sboard.ui.keyboard
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,7 +29,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sahalos.sboard.R
 import com.sahalos.sboard.model.SboardTheme
+import kotlin.math.floor
 import com.sahalos.sboard.model.SelectionHandle
+
+/** Isi tengah bilah saran, diputuskan fungsi murni di bawah. */
+enum class SuggestionStripContent {
+    SELECTION,
+    SUGGESTIONS,
+    DECORATIVE,
+    PLAIN
+}
+
+/**
+ * Keputusan isi tengah bilah saran. Urutannya menjaga saran kata:
+ * pemilih ujung seleksi menang, lalu saran kata tampil penuh persis
+ * seperti semula, strip dekoratif tema hanya tampil saat tidak ada
+ * saran sama sekali, dan tanpa strip perilaku lama (teks "Sboard").
+ */
+fun suggestionStripContent(
+    hasSelection: Boolean,
+    suggestionCount: Int,
+    stripIconCount: Int
+): SuggestionStripContent = when {
+    hasSelection -> SuggestionStripContent.SELECTION
+    suggestionCount > 0 -> SuggestionStripContent.SUGGESTIONS
+    stripIconCount > 0 -> SuggestionStripContent.DECORATIVE
+    else -> SuggestionStripContent.PLAIN
+}
 
 @Composable
 fun SuggestionsBar(
@@ -48,6 +77,7 @@ fun SuggestionsBar(
     onSettingsClick: () -> Unit,
     onSelectHandleChange: (SelectionHandle) -> Unit = {},
     onDeselectClick: () -> Unit = {},
+    themeIconBitmaps: Map<String, ImageBitmap> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val barBgColor = Color(theme.surfaceColor)
@@ -150,7 +180,12 @@ fun SuggestionsBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (hasSelection) {
+            val stripContent = suggestionStripContent(
+                hasSelection = hasSelection,
+                suggestionCount = suggestions.size,
+                stripIconCount = theme.suggestionStripIcons.size
+            )
+            if (stripContent == SuggestionStripContent.SELECTION) {
                 // Option 1: Endpoint Boundary Switcher
                 Row(
                     modifier = Modifier.fillMaxHeight(),
@@ -231,13 +266,50 @@ fun SuggestionsBar(
                         )
                     }
                 }
-            } else if (suggestions.isEmpty()) {
+            } else if (stripContent == SuggestionStripContent.PLAIN) {
                 Text(
                     text = "Sboard",
                     color = textColor.copy(alpha = 0.25f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
+            } else if (stripContent == SuggestionStripContent.DECORATIVE) {
+                // Strip dekoratif tema: hanya saat tidak ada saran.
+                // Jumlah yang digambar dibatasi lebar ruang tengah supaya
+                // tidak menimpa tombol kiri/kanan; bitmap sudah di-decode
+                // sekali dan di-cache, aset bawaan dari resources.
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val iconSize = 26.dp
+                    val spacing = 6.dp
+                    val maxFit = floor(
+                        (maxWidth + spacing) / (iconSize + spacing)
+                    ).toInt().coerceIn(0, theme.suggestionStripIcons.size)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing)
+                    ) {
+                        theme.suggestionStripIcons.take(maxFit).forEach { assetName ->
+                            val bitmap = themeIconBitmaps[assetName]
+                            val resId = if (bitmap == null) themeAssetRes(assetName) else null
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(iconSize)
+                                )
+                            } else if (resId != null) {
+                                Image(
+                                    painter = painterResource(id = resId),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(iconSize)
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
                 val shownSuggestions = suggestions.take(3)
                 shownSuggestions.forEachIndexed { index, word ->

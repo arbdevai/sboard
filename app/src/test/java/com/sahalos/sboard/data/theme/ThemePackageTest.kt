@@ -309,6 +309,219 @@ class ThemePackageTest {
     }
 
     @Test
+    fun decode_oldThemeWithout1057FieldsUsesOldDefaults() {
+        // Berkas sebelum v1.0.57: tanpa stiker spasi/strip/label fungsi.
+        val decoded = ThemePackageCodec.decode(
+            zipOf("theme.json" to manifestJson().toByteArray(Charsets.UTF_8))
+        )
+        val theme = decoded.manifest.theme
+        assertEquals("", theme.spaceIconAsset)
+        assertTrue(theme.suggestionStripIcons.isEmpty())
+        assertEquals("1.0.52", ThemePackageCodec.requiredMinAppVersion(theme))
+    }
+
+    @Test
+    fun spaceFunctionStrip_roundTripIdenticalWithBundledAssets() {
+        val theme = SboardTheme.OledBlack.copy(
+            id = "uji_1057",
+            name = "Uji 1057",
+            spaceIconAsset = "stiker_spasi",
+            suggestionStripIcons = listOf("strip_a", "strip_b", "strip_a"),
+            keyIconMap = mapOf(
+                "q" to "ikon_q",
+                "shift" to "ikon_shift",
+                "backspace" to "ikon_hapus",
+                "sym" to "ikon_sym",
+                "emoji" to "ikon_emoji",
+                "enter" to "ikon_enter"
+            ),
+            keyColorMap = mapOf("backspace" to 0xFF111111, "shift" to 0xFFFFC7E3),
+            keyTextColorMap = mapOf("sym" to 0xFF222222),
+            keyGradientMap = mapOf("emoji" to listOf(0xFFFF2E97, 0xFF7B61FF))
+        )
+        // Semua aset yang hanya dirujuk field baru ikut ter-bundle.
+        val referenced = ThemePackageCodec.referencedAssetNames(theme)
+        assertEquals(
+            setOf(
+                "stiker_spasi", "strip_a", "strip_b", "ikon_q", "ikon_shift",
+                "ikon_hapus", "ikon_sym", "ikon_emoji", "ikon_enter"
+            ),
+            referenced
+        )
+        val icons = referenced.associateWith { assetName ->
+            ThemeIconData(extension = "png", bytes = fakePng(assetName))
+        }
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(theme, author = "Penguji", icons = icons)
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertEquals(icons.keys, decoded.icons.keys)
+        icons.forEach { (assetName, icon) ->
+            assertEquals(icon, decoded.icons[assetName])
+        }
+        assertEquals("1.0.57", decoded.manifest.minAppVersion)
+    }
+
+    @Test
+    fun requiredMinAppVersion_each1057FeatureNeeds1057() {
+        val base = SboardTheme.OledBlack
+        assertEquals("1.0.52", ThemePackageCodec.requiredMinAppVersion(base))
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(spaceIconAsset = "theme_weather_sun")
+            )
+        )
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(suggestionStripIcons = listOf("theme_weather_sun"))
+            )
+        )
+        // Label fungsi di peta mana pun, termasuk alias dan beda huruf.
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(keyIconMap = mapOf("shift" to "theme_weather_sun"))
+            )
+        )
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(keyColorMap = mapOf("Backspace" to 0xFF111111))
+            )
+        )
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(keyTextColorMap = mapOf("sym" to 0xFFFFFFFF))
+            )
+        )
+        assertEquals(
+            "1.0.57",
+            ThemePackageCodec.requiredMinAppVersion(
+                base.copy(keyGradientMap = mapOf("action" to listOf(1L, 2L)))
+            )
+        )
+        // Tema lama tetap versi lamanya.
+        assertEquals(
+            "1.0.52",
+            ThemePackageCodec.requiredMinAppVersion(SboardTheme.Cuaca3D)
+        )
+        assertEquals(
+            "1.0.53",
+            ThemePackageCodec.requiredMinAppVersion(SboardTheme.CyberMecha)
+        )
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(
+                base.copy(spaceIconAsset = "theme_weather_sun"),
+                icons = emptyMap()
+            )
+        )
+        assertTrue(ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.56"))
+        assertTrue(!ThemePackageCodec.needsNewerApp(decoded.manifest, "1.0.57"))
+    }
+
+    @Test
+    fun spaceFunctionStrip_hybridBuiltInAssetsNeedNoBundle() {
+        // Hybrid tetap jalan untuk field baru: rujukan aset bawaan tidak
+        // wajib ter-bundle, sama seperti ikon tombol lama.
+        val theme = SboardTheme.OledBlack.copy(
+            spaceIconAsset = "theme_weather_sun",
+            suggestionStripIcons = listOf("theme_weather_cloud", "theme_weather_rain"),
+            keyIconMap = mapOf("backspace" to "theme_weather_moon")
+        )
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(theme, icons = emptyMap())
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertTrue(decoded.icons.isEmpty())
+    }
+
+    @Test
+    fun spaceFunctionStrip_missingAssetIsRejected() {
+        val base = SboardTheme.OledBlack
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(spaceIconAsset = "stiker_hilang_xyz"),
+                icons = emptyMap()
+            )
+        }
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(suggestionStripIcons = listOf("strip_hilang_xyz")),
+                icons = emptyMap()
+            )
+        }
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(keyIconMap = mapOf("enter" to "ikon_hilang_xyz")),
+                icons = emptyMap()
+            )
+        }
+        // Aset ter-bundle yang tidak dirujuk field mana pun tetap ekstra.
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(spaceIconAsset = "theme_weather_sun"),
+                icons = mapOf(
+                    "ekstra_xyz" to ThemeIconData("png", fakePng("ekstra_xyz"))
+                )
+            )
+        }
+    }
+
+    @Test
+    fun spaceFunctionStrip_invalidValuesAreRejected() {
+        val base = SboardTheme.OledBlack
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(spaceIconAsset = "../stiker"),
+                icons = emptyMap()
+            )
+        }
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(
+                    suggestionStripIcons = List(13) { "theme_weather_sun" }
+                ),
+                icons = emptyMap()
+            )
+        }
+        assertThrows(ThemePackageException::class.java) {
+            ThemePackageCodec.encode(
+                base.copy(suggestionStripIcons = listOf("strip/tidak-aman")),
+                icons = emptyMap()
+            )
+        }
+        // Tepat 12 strip masih sah.
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(
+                base.copy(
+                    suggestionStripIcons = List(12) { "theme_weather_sun" }
+                ),
+                icons = emptyMap()
+            )
+        )
+        assertEquals(12, decoded.manifest.theme.suggestionStripIcons.size)
+    }
+
+    @Test
+    fun unknownFunctionLabel_decodesAndIsSafelyIgnored() {
+        // Pola validasi existing: label peta bebas, label asing tidak
+        // ditolak dan tidak menaikkan minAppVersion; render mengabaikannya
+        // (dibuktikan ThemeKeyLabelsTest).
+        val theme = SboardTheme.OledBlack.copy(
+            keyColorMap = mapOf("tombol_asing" to 0xFF111111),
+            keyIconMap = mapOf("spasi" to "theme_weather_sun")
+        )
+        val decoded = ThemePackageCodec.decode(
+            ThemePackageCodec.encode(theme, icons = emptyMap())
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertEquals("1.0.52", decoded.manifest.minAppVersion)
+    }
+
+    @Test
     fun suggestedFileName_usesThemeNameAndExtension() {
         assertEquals(
             "Cuaca-3D.sboardtheme",

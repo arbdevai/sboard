@@ -208,7 +208,8 @@ fun SboardKeyboardView(
                 onResizeClick = onResizeClick,
                 onSettingsClick = onSettingsClick,
                 onSelectHandleChange = onSelectHandleChange,
-                onDeselectClick = onDeselectClick
+                onDeselectClick = onDeselectClick,
+                themeIconBitmaps = themeIconBitmaps
             )
         }
 

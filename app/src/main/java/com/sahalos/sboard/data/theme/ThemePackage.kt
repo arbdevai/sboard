@@ -1,6 +1,7 @@
 package com.sahalos.sboard.data.theme
 
 import com.sahalos.sboard.model.SboardTheme
+import com.sahalos.sboard.model.ThemeKeyLabels
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -67,6 +68,7 @@ object ThemePackageCodec {
     const val MAX_TOTAL_ICON_BYTES = 4 * 1024 * 1024
     const val MAX_ICON_DIMENSION = 512
     const val MAX_ICON_PIXELS = 512 * 512
+    const val MAX_SUGGESTION_STRIP_ICONS = 12
     const val MAX_BACKGROUND_DIMENSION = 2048
     const val MAX_BACKGROUND_PIXELS = 2048 * 2048
 
@@ -117,6 +119,8 @@ object ThemePackageCodec {
      *   hazard atas, saran tengah aksen.
      * - 1.0.54: efek generik (garis tepi, glow, bentuk pill/sharp, warna
      *   per tombol, gambar latar, gaya teks).
+     * - 1.0.57: stiker spasi, label fungsi (shift/backspace/sym/emoji/
+     *   enter) di peta per tombol, strip dekoratif bilah saran.
      */
     fun requiredMinAppVersion(theme: SboardTheme): String {
         var required = "1.0.52"
@@ -140,6 +144,12 @@ object ThemePackageCodec {
             theme.backgroundImageAsset.isNotEmpty() || theme.keyTextStyle.isNotEmpty()
         ) {
             bump("1.0.54")
+        }
+        if (theme.spaceIconAsset.isNotEmpty() ||
+            theme.suggestionStripIcons.isNotEmpty() ||
+            ThemeKeyLabels.usesFunctionLabels(theme)
+        ) {
+            bump("1.0.57")
         }
         return required
     }
@@ -480,6 +490,18 @@ object ThemePackageCodec {
         ) {
             throw ThemePackageException("Data tema rusak: nama gambar latar tidak valid.")
         }
+        if (theme.spaceIconAsset.isNotEmpty() &&
+            !assetPattern.matches(theme.spaceIconAsset)
+        ) {
+            throw ThemePackageException("Data tema rusak: nama stiker spasi tidak valid.")
+        }
+        if (theme.suggestionStripIcons.size > MAX_SUGGESTION_STRIP_ICONS ||
+            theme.suggestionStripIcons.any { !assetPattern.matches(it) }
+        ) {
+            throw ThemePackageException(
+                "Data tema rusak: strip saran tidak valid (maksimal 12 ikon)."
+            )
+        }
         listOf(theme.keyColorMap.keys, theme.keyTextColorMap.keys, theme.keyGradientMap.keys)
             .forEach { labels ->
                 if (labels.size > 64 || labels.any {
@@ -516,14 +538,19 @@ object ThemePackageCodec {
         }
     }
 
-    /** Semua nama aset yang dirujuk tema: ikon tombol + gambar latar. */
-    fun referencedAssetNames(theme: SboardTheme): Set<String> =
-        theme.keyIconMap.values.toSet() +
-            if (theme.backgroundImageAsset.isNotEmpty()) {
-                setOf(theme.backgroundImageAsset)
-            } else {
-                emptySet()
-            }
+    /**
+     * Semua nama aset yang dirujuk tema: ikon tombol (termasuk tombol
+     * fungsi), gambar latar, stiker spasi, dan strip saran. Daftar ini
+     * yang menentukan aset wajib ter-bundle saat import, aset yang ikut
+     * saat export, dan aset yang di-decode untuk render.
+     */
+    fun referencedAssetNames(theme: SboardTheme): Set<String> {
+        val names = theme.keyIconMap.values.toMutableSet()
+        if (theme.backgroundImageAsset.isNotEmpty()) names += theme.backgroundImageAsset
+        if (theme.spaceIconAsset.isNotEmpty()) names += theme.spaceIconAsset
+        names += theme.suggestionStripIcons
+        return names
+    }
 
     private fun validateIcons(theme: SboardTheme, icons: Map<String, ThemeIconData>) {
         val referenced = referencedAssetNames(theme)

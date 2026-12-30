@@ -48,15 +48,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sahalos.sboard.data.theme.InstalledTheme
+import com.sahalos.sboard.data.theme.ThemePackageCodec
 import com.sahalos.sboard.data.theme.ThemeStore
 import com.sahalos.sboard.model.SboardTheme
+import com.sahalos.sboard.ui.keyboard.ThemeAssetImage
 import com.sahalos.sboard.ui.keyboard.gradientBrush
 import com.sahalos.sboard.ui.keyboard.themeAssetRes
 import com.sahalos.sboard.ui.keyboard.themeKeyShape
@@ -262,26 +263,34 @@ private fun ThemeGridCard(
 
 private enum class MiniKeyKind { LETTER, FUNCTION, SPACE, ENTER }
 
-private data class MiniKey(val label: String, val kind: MiniKeyKind, val weight: Float = 1f)
+private data class MiniKey(
+    val label: String,
+    val kind: MiniKeyKind,
+    val weight: Float = 1f,
+    // Label peran stabil di peta tema (shift/backspace/sym/enter);
+    // tombol huruf memakai label tampilnya, spasi memakai spaceIconAsset.
+    val themeLabel: String? = null
+)
 
 private val miniRows: List<List<MiniKey>> = listOf(
     "qwertyuiop".map { MiniKey(it.toString(), MiniKeyKind.LETTER) },
     "asdfghjkl".map { MiniKey(it.toString(), MiniKeyKind.LETTER) },
-    listOf(MiniKey("⇧", MiniKeyKind.FUNCTION, 1.5f)) +
+    listOf(MiniKey("⇧", MiniKeyKind.FUNCTION, 1.5f, "shift")) +
         "zxcvbnm".map { MiniKey(it.toString(), MiniKeyKind.LETTER) } +
-        listOf(MiniKey("⌫", MiniKeyKind.FUNCTION, 1.5f)),
+        listOf(MiniKey("⌫", MiniKeyKind.FUNCTION, 1.5f, "backspace")),
     listOf(
-        MiniKey("?123", MiniKeyKind.FUNCTION, 1.5f),
+        MiniKey("?123", MiniKeyKind.FUNCTION, 1.5f, "sym"),
         MiniKey("", MiniKeyKind.SPACE, 4.2f),
-        MiniKey("⏎", MiniKeyKind.ENTER, 1.5f)
+        MiniKey("⏎", MiniKeyKind.ENTER, 1.5f, "enter")
     )
 )
 
 /**
  * Pratinjau keyboard mini dari data tema: warna/gradasi latar dan tombol,
- * bentuk sudut, garis tepi, glow, tombol aksen/per-tombol, hazard stripe,
- * ikon asli, dan gambar latar. Statis; ikon/gambar di-decode sekali lewat
- * cache ThemeStore, tidak ada biaya per ketikan.
+ * bentuk sudut, garis tepi, glow, tombol aksen/per-tombol (termasuk label
+ * fungsi), hazard stripe, ikon asli, stiker spasi, strip saran, dan
+ * gambar latar. Statis; ikon/gambar di-decode sekali lewat cache
+ * ThemeStore, tidak ada biaya per ketikan.
  */
 @Composable
 private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
@@ -294,7 +303,9 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
         mutableStateOf<ImageBitmap?>(null)
     }
     LaunchedEffect(installedTheme.theme.id, installedTheme.sourceHash) {
-        if (!installedTheme.isBuiltIn && theme.keyIconMap.isNotEmpty()) {
+        if (!installedTheme.isBuiltIn &&
+            ThemePackageCodec.referencedAssetNames(theme).isNotEmpty()
+        ) {
             iconBitmaps = withContext(Dispatchers.IO) {
                 ThemeStore.loadIconBitmaps(installedTheme)
             }
@@ -357,6 +368,29 @@ private fun ThemeMiniPreview(installedTheme: InstalledTheme) {
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+                // Strip saran dekoratif, seperti tampil saat tidak ada saran.
+                val stripAssets = theme.suggestionStripIcons.take(10).filter { assetName ->
+                    iconBitmaps[assetName] != null || themeAssetRes(assetName) != null
+                }
+                if (stripAssets.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(13.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        stripAssets.forEach { assetName ->
+                            ThemeAssetImage(
+                                bitmap = iconBitmaps[assetName],
+                                resId = if (iconBitmaps[assetName] == null) {
+                                    themeAssetRes(assetName)
+                                } else {
+                                    null
+                                },
+                                modifier = Modifier.size(11.dp).padding(horizontal = 1.5.dp)
+                            )
+                        }
+                    }
+                }
                 miniRows.forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -398,32 +432,35 @@ private fun MiniKeyView(
         theme.accentKeyLabels.map { it.lowercase() }.toSet()
     }
     val isAccentKey = key.kind == MiniKeyKind.LETTER && labelLower in accentLabels
-    val perKeyColor = if (key.kind == MiniKeyKind.LETTER) {
-        theme.keyColorMap.entries.firstOrNull { it.key.lowercase() == labelLower }?.value
-    } else {
-        null
+    // Label peta tema: huruf memakai label tampil, tombol fungsi label
+    // peran stabil; enter jatuh ke alias "action" (sama seperti keyboard).
+    val lookupLabel = if (key.kind == MiniKeyKind.LETTER) labelLower else key.themeLabel
+    fun <T> mapValue(map: Map<String, T>): T? {
+        val lowercased = map.mapKeys { it.key.lowercase() }
+        val label = lookupLabel ?: return null
+        lowercased[label]?.let { return it }
+        if (key.kind == MiniKeyKind.ENTER) return lowercased["action"]
+        return null
     }
-    val perKeyTextColor = if (key.kind == MiniKeyKind.LETTER) {
-        theme.keyTextColorMap.entries.firstOrNull { it.key.lowercase() == labelLower }?.value
-    } else {
-        null
-    }
-    val perKeyGradient = if (key.kind == MiniKeyKind.LETTER) {
-        theme.keyGradientMap.entries.firstOrNull { it.key.lowercase() == labelLower }?.value
-    } else {
-        null
-    }
+    val perKeyColor = mapValue(theme.keyColorMap)
+    val perKeyTextColor = mapValue(theme.keyTextColorMap)
+    val perKeyGradient = mapValue(theme.keyGradientMap)
 
     val baseColor = when (key.kind) {
-        MiniKeyKind.ENTER -> if (theme.actionKeyColor != 0L) {
-            Color(theme.actionKeyColor)
-        } else {
-            Color(theme.keyActionColor)
+        MiniKeyKind.ENTER -> when {
+            perKeyColor != null -> Color(perKeyColor)
+            theme.actionKeyColor != 0L -> Color(theme.actionKeyColor)
+            else -> Color(theme.keyActionColor)
         }
         MiniKeyKind.LETTER -> when {
             perKeyColor != null -> Color(perKeyColor)
             isAccentKey -> Color(theme.accentColor)
             else -> Color(theme.keyBackgroundColor)
+        }
+        MiniKeyKind.FUNCTION -> if (perKeyColor != null) {
+            Color(perKeyColor)
+        } else {
+            Color(theme.keyBackgroundColor)
         }
         else -> Color(theme.keyBackgroundColor)
     }
@@ -436,8 +473,9 @@ private fun MiniKeyView(
             gradientBrush(theme.spaceGradientTopColor, theme.spaceGradientBottomColor)
         key.kind == MiniKeyKind.LETTER && !isAccentKey && perKeyColor == null ->
             gradientBrush(theme.keyGradientTopColor, theme.keyGradientBottomColor)
-        key.kind == MiniKeyKind.FUNCTION ||
-            (key.kind == MiniKeyKind.ENTER && theme.actionKeyColor == 0L) ->
+        (key.kind == MiniKeyKind.FUNCTION && perKeyColor == null) ||
+            (key.kind == MiniKeyKind.ENTER && perKeyColor == null &&
+                theme.actionKeyColor == 0L) ->
             gradientBrush(theme.actionGradientTopColor, theme.actionGradientBottomColor)
         else -> null
     }
@@ -461,9 +499,14 @@ private fun MiniKeyView(
         else -> FontStyle.Normal
     }
 
-    val iconAsset = if (key.kind == MiniKeyKind.LETTER) theme.keyIconMap[labelLower] else null
+    val iconAsset = if (key.kind == MiniKeyKind.SPACE) {
+        theme.spaceIconAsset.ifEmpty { null }
+    } else {
+        mapValue(theme.keyIconMap)
+    }
     val iconBitmap = iconAsset?.let { iconBitmaps[it] }
     val iconRes = if (iconBitmap == null) iconAsset?.let { themeAssetRes(it) } else null
+    val hasIcon = iconBitmap != null || iconRes != null
 
     Box(
         modifier = modifier
@@ -505,7 +548,7 @@ private fun MiniKeyView(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (key.kind == MiniKeyKind.SPACE && theme.spaceClouds) {
+        if (key.kind == MiniKeyKind.SPACE && theme.spaceClouds && !hasIcon) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cloud = Color.White.copy(alpha = 0.92f)
                 drawOval(
@@ -521,30 +564,23 @@ private fun MiniKeyView(
             }
         }
         when {
-            iconBitmap != null -> Column(
+            hasIcon && key.kind == MiniKeyKind.SPACE -> ThemeAssetImage(
+                bitmap = iconBitmap,
+                resId = iconRes,
+                modifier = Modifier.height(13.dp)
+            )
+            hasIcon && key.kind != MiniKeyKind.LETTER -> ThemeAssetImage(
+                bitmap = iconBitmap,
+                resId = iconRes,
+                modifier = Modifier.size(12.dp)
+            )
+            hasIcon -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Image(
+                ThemeAssetImage(
                     bitmap = iconBitmap,
-                    contentDescription = null,
-                    modifier = Modifier.size(11.dp)
-                )
-                Text(
-                    text = key.label.uppercase(),
-                    fontSize = 6.sp,
-                    lineHeight = 7.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textColor
-                )
-            }
-            iconRes != null -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Image(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = null,
+                    resId = iconRes,
                     modifier = Modifier.size(11.dp)
                 )
                 Text(

@@ -200,11 +200,19 @@ object ThemeStore {
         )
     }
 
-    /** Bitmap semua ikon tema import untuk render keyboard (di-cache). */
+    /**
+     * Bitmap semua ikon tema import untuk render keyboard (di-cache):
+     * ikon tombol karakter + fungsi, stiker spasi, dan strip saran.
+     * Gambar latar tidak ikut di sini; jalurnya loadBackgroundBitmap.
+     * Aset yang merujuk nama bawaan APK tidak punya berkas di folder tema
+     * dan dirender dari resources, jadi dilewati di sini.
+     */
     fun loadIconBitmaps(installedTheme: InstalledTheme): Map<String, ImageBitmap> {
         val directory = installedTheme.directory ?: return emptyMap()
         val result = linkedMapOf<String, ImageBitmap>()
-        installedTheme.theme.keyIconMap.values.toSet().forEach { assetName ->
+        val assetNames = ThemePackageCodec.referencedAssetNames(installedTheme.theme) -
+            installedTheme.theme.backgroundImageAsset
+        assetNames.forEach { assetName ->
             val file = iconFile(directory, assetName) ?: return@forEach
             loadIconBitmap(file, assetName)?.let { result[assetName] = it }
         }

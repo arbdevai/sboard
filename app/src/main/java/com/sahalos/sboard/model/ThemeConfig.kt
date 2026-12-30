@@ -75,7 +75,22 @@ data class SboardTheme(
     // (folder icons/) atau merujuk nama aset bawaan APK (hybrid).
     val backgroundImageAsset: String = "",
     // Gaya teks tombol: "" (biasa), "bold", "italic", "bold_italic".
-    val keyTextStyle: String = ""
+    val keyTextStyle: String = "",
+    // --- Stiker spasi, tombol fungsi, strip saran (v1.0.57) ---
+    // Nama aset stiker tombol spasi, sama seperti nilai keyIconMap: boleh
+    // ter-bundle di berkas tema atau merujuk aset bawaan APK (hybrid).
+    // Kosong = perilaku lama (teks "Sboard" + awan bila spaceClouds).
+    // Bila ikon terpasang dan bisa digambar, ikon tampil di tengah spasi
+    // dan teks + awan disembunyikan supaya tidak bertabrakan.
+    val spaceIconAsset: String = "",
+    // Nama aset dekoratif strip saran (maksimal 12, boleh berulang),
+    // digambar berderet di tengah bilah saran HANYA saat tidak ada saran
+    // kata dan tidak ada teks terseleksi. Begitu ada saran, saran tampil
+    // penuh seperti biasa; strip tidak pernah mengurangi saran.
+    val suggestionStripIcons: List<String> = emptyList()
+    // Tombol fungsi (shift/backspace/sym/emoji/enter) memakai label
+    // peran stabil di keyIconMap/keyColorMap/keyTextColorMap/
+    // keyGradientMap yang sudah ada; lihat ThemeKeyLabels.
 ) {
     companion object {
         val OledBlack = SboardTheme(
