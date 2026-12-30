@@ -1799,13 +1799,22 @@
     - **Per bagian:** Bag.1 format + export (commit remote
       `c206365`, CI run 52644128160 success), Bag.2 import +
       penyimpanan + pemilih tema + intent filter (remote `55dd871`,
-      CI run 52645088750 success), Bag.3 rilis ini (versionCode
-      modern 10052, legacy 60052). Unit test: round-trip Cuaca 3D
+      CI run 52645088750 success), Bag.3 rilis ini (remote `796dff1`,
+      CI run 52646189486 success, versionCode modern 10052,
+      legacy 60052). Unit test: round-trip Cuaca 3D
       identik termasuk `keyIconMap`/gradasi/ikon, tema warna tanpa
       ikon, zip-slip ditolak, versi format asing ditolak, JSON
       rusak ditolak, berkas kebesaran ditolak, field asing
       diabaikan, ikon hilang ditolak, dimensi ikon kebesaran
       ditolak.
+    - **Artefak terverifikasi dari APK unduhan release:** release
+      v1.0.52 terbit (bukan draft), kedua APK ada, 12 WebP ikon cuaca
+      di keduanya, minSdk modern 29 / legacy 21, versionCode modern
+      10052 / legacy 60052, native-code arm64-v8a + armeabi-v7a +
+      x86_64 (ketiga .so di lib/armeabi-v7a/). Ukuran vs v1.0.51:
+      modern 4.026.451 byte (dari 3.928.087, +98.364), legacy
+      2.099.751 byte (dari 2.051.955, +47.796) — kenaikan dari code
+      import/export, dialog, dan validasi.
     - **Verifikasi user (pending):** update ke v1.0.52 -> (1) ekspor
       Cuaca 3D jadi berkas, pilih tema lain, impor berkas itu lagi
       sampai temanya balik identik; (2) ketuk berkas `.sboardtheme`
