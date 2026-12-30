@@ -508,8 +508,9 @@ class ThemePackageTest {
     @Test
     fun unknownFunctionLabel_decodesAndIsSafelyIgnored() {
         // Pola validasi existing: label peta bebas, label asing tidak
-        // ditolak dan tidak menaikkan minAppVersion; render mengabaikannya
-        // (dibuktikan ThemeKeyLabelsTest).
+        // ditolak dan tidak menaikkan minAppVersion ke 1.0.57; render
+        // mengabaikannya (dibuktikan ThemeKeyLabelsTest). keyColorMap
+        // sendiri fitur 1.0.54, jadi kebutuhan tema ini tetap 1.0.54.
         val theme = SboardTheme.OledBlack.copy(
             keyColorMap = mapOf("tombol_asing" to 0xFF111111),
             keyIconMap = mapOf("spasi" to "theme_weather_sun")
@@ -518,7 +519,7 @@ class ThemePackageTest {
             ThemePackageCodec.encode(theme, icons = emptyMap())
         )
         assertEquals(theme, decoded.manifest.theme)
-        assertEquals("1.0.52", decoded.manifest.minAppVersion)
+        assertEquals("1.0.54", decoded.manifest.minAppVersion)
     }
 
     @Test
