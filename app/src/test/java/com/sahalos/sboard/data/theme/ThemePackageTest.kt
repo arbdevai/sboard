@@ -385,14 +385,18 @@ class ThemePackageTest {
     }
 
     @Test
-    fun decode_missingReferencedIconIsRejected() {
+    fun hybrid_missingBuiltInIconIsAllowedFromResources() {
+        // Sejak hybrid v1.0.54 ikon bawaan yang tidak ter-bundle bukan
+        // kesalahan: render mengambilnya dari resources APK.
         val theme = SboardTheme.Cuaca3D
         val icons = theme.keyIconMap.values.toSet()
             .drop(1)
             .associateWith { ThemeIconData("png", fakePng(it)) }
-        assertThrows(ThemePackageException::class.java) {
+        val decoded = ThemePackageCodec.decode(
             ThemePackageCodec.encode(theme, icons = icons)
-        }
+        )
+        assertEquals(theme, decoded.manifest.theme)
+        assertEquals(icons.keys, decoded.icons.keys)
     }
 
     @Test
