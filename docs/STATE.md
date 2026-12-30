@@ -1878,3 +1878,43 @@
       bolak-balik identik; (3) tema lama tidak berubah; (4) unduh
       berkas dari URL galeri lalu import berhasil; (5) update
       in-app dari v1.0.52; (6) legacy Android 5/J1 Ace.
+  - **Entri 59 — v1.0.54: minAppVersion + efek generik tema
+    (2026-12-30).**
+    - **Cacat yang ditemukan user:** berkas Cyber-Mecha.sboardtheme
+      diimpor di aplikasi v1.0.52 tampil polos diam-diam (field efek
+      v1.0.53 tidak dikenal aplikasi lama dan diabaikan), tampilan
+      penuh hanya sesudah update APK. User menegaskan nambah tema
+      tidak boleh harus update APK.
+    - **minAppVersion (Bag.1):** theme.json kini menyatakan versi
+      aplikasi minimum sebagai semver (bukan versionCode; legacy =
+      modern + 50000 membuat perbandingan mentah menyesatkan).
+      Export menghitungnya dari fitur yang benar-benar dipakai tema
+      (dasar/ikon/gradasi 1.0.52, efek mecha 1.0.53, efek generik
+      1.0.54), bukan versi aplikasi saat export, jadi tema polos
+      tidak memaksa update. Import menilai kebutuhan efektif =
+      maksimum deklarasi berkas dan hitungan fitur, sehingga berkas
+      lama tanpa deklarasi pun tidak lagi terpasang polos diam-diam:
+      dialog konfirmasi menampilkan peringatan jelas + pilihan
+      "Pasang tetap"/"Batal" bila aplikasi lebih lama dari kebutuhan.
+      Berkas galeri Cyber-Mecha.sboardtheme diregenerasi dengan
+      minAppVersion 1.0.53 (571 byte), decode identik tema bawaan.
+    - **Efek generik sebagai data (Bag.2):** field opsional baru,
+      semua default perilaku lama: garis tepi tombol (warna/gradasi
+      + lebar), glow statis berwarna, bentuk pill/sharp, warna latar
+      + teks + gradasi per tombol, gradasi enter, gambar latar
+      keyboard dari berkas tema (validasi dimensi 2048, decode
+      sekali di-sample 1024 + cache), gaya teks bold/italic.
+      Validasi batas ketat; render membaca data, tanpa cek id tema.
+    - **Hybrid aset (arahan user):** berkas tema boleh membundel
+      asetnya sendiri DAN boleh merujuk nama aset bawaan APK tanpa
+      membundelnya (render dari resources, berkas mungil). Nama
+      asing yang hilang dari ZIP tetap ditolak. Export tetap
+      membundel ikon seperti sebelumnya. Dibuktikan unit test tema
+      cuaca versi data-saja yang merujuk ikon bawaan.
+    - **Bukti tema murni data:** `docs/themes/RGB-Neon.sboardtheme`
+      (715 byte, minAppVersion 1.0.54) + pratinjau
+      `docs/themes/rgb-neon.png` — tema gaming RGB Neon dari mockup
+      varian A (garis gradasi pelangi, glow ungu, WASD + enter
+      gradasi) HANYA sebagai berkas unduhan, bukan tema bawaan,
+      tanpa code khusus. Unit test men-decode berkasnya dengan
+      logika import aplikasi.

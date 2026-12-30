@@ -42,7 +42,10 @@ memilih APK yang cocok dengan Android pengunjung).
 - **Tema** — beberapa palet bawaan, termasuk OLED Black yang hemat baterai,
   Cuaca 3D bergambar ikon cuaca clay di tiap tombol, dan Cyber Mecha gaya
   gaming (sudut tombol terpotong, WASD oranye, garis hazard). Tema bisa diekspor
-  dan diimpor sebagai satu berkas `.sboardtheme` berisi data tema + ikon.
+  dan diimpor sebagai satu berkas `.sboardtheme` berisi data tema + ikon; berkas
+  tema menyatakan versi aplikasi minimumnya, dan efek tema (garis tepi, glow,
+  warna per tombol, gambar latar) adalah data, jadi tema baru tidak butuh
+  update APK.
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.
 - **Log crash lokal** — kalau keyboard crash, rinciannya tersimpan di HP
