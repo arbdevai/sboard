@@ -46,7 +46,9 @@ memilih APK yang cocok dengan Android pengunjung).
   tema menyatakan versi aplikasi minimumnya, dan efek tema (garis tepi, glow,
   warna per tombol, gambar latar) adalah data, jadi tema baru tidak butuh
   update APK. Halaman Tema di Pengaturan menampilkan grid kartu dengan
-  pratinjau keyboard mini; tema tambahan bisa diunduh dari
+  pratinjau keyboard mini, dan tombol Unduh tema lain membuka galeri tema
+  di dalam aplikasi — ketuk Pasang, tema langsung terunduh dan dipakai,
+  tanpa browser atau file manager. Galeri yang sama juga ada di web:
   [galeri tema](https://arbdevai.github.io/sboard/themes/).
 - **Pembaruan dalam aplikasi** — cek dan pasang rilis baru dari Pengaturan.
   APK diverifikasi (nama paket + tanda tangan) sebelum dipasang.

@@ -1998,3 +1998,62 @@
       impor yang tidak aktif; (6) tombol Unduh tema lain membuka
       galeri; (7) impor dari halaman Tema; (8) update in-app dari
       v1.0.54; (9) legacy Android 5/J1 Ace.
+  - **Entri 61 — v1.0.56: galeri tema di dalam aplikasi
+    (2026-12-30).**
+    - **Keputusan user:** tombol "Unduh tema lain" tidak lagi membuka
+      browser; galeri ada di dalam APK supaya orang awam cukup ketuk
+      Pasang dan tema langsung terpasang + aktif, tanpa browser/file
+      manager. Galeri web tetap hidup untuk berbagi link.
+    - **Katalog (Bag.1):** `docs/themes/catalog.json` statis di GitHub
+      Pages (formatVersion 1; per tema: id, nama, penulis, deskripsi,
+      berkas pratinjau, berkas tema, ukuran byte, minAppVersion).
+      Menambah tema galeri berikutnya cukup menambah entri katalog +
+      berkas tema/pratinjau di `docs/themes/`, TANPA update APK.
+      Entri hanya boleh menyebut nama berkas polos di folder galeri;
+      aplikasi yang menyusun URL ke host resmi
+      arbdevai.github.io/sboard/themes/, jadi katalog tidak bisa
+      menunjuk host asing. Validasi menolak URL/path/"..", ukuran
+      berkas di luar batas import (maks 5 MB), id ganda, dan versi
+      format tidak dikenal. Unit test membaca katalog asli di docs
+      dan membuktikan id/nama/ukuran/minAppVersion persis berkas
+      tema yang hidup. Isi galeri web disamakan dengan katalog.
+    - **Galeri in-app (Bag.2):** halaman "Galeri Tema" grid 2 kolom
+      mengikuti gaya halaman Tema; pratinjau diunduh + di-cache
+      (decode di-sample), nama/penulis/ukuran/deskripsi dari katalog,
+      catatan versi minimum tampil bila aplikasi lebih lama dari
+      kebutuhan tema. Keadaan tombol: Pasang / Terpasang (ketuk =
+      pakai tema yang sudah ada) / ✓ Aktif; tema bawaan Cyber Mecha
+      terdeteksi terpasang. Ketuk Pasang: unduh dengan indikator
+      kemajuan jujur + tombol Batal, lalu validasi dan dialog
+      konfirmasi yang SAMA dengan import manual termasuk peringatan
+      minAppVersion (tidak ada pemasangan diam-diam); sukses kembali
+      ke halaman Tema, tema baru muncul di grid dan aktif. Batal/back
+      di tengah unduhan aman, tidak ada tema setengah terpasang.
+      Keadaan memuat (skeleton), katalog kosong, dan gagal
+      jaringan/server masing-masing jelas + Coba lagi; katalog dan
+      pratinjau terakhir di-cache di filesDir/theme-gallery sehingga
+      membuka ulang menampilkan yang tersimpan dulu lalu menyegarkan.
+    - **Keamanan unduhan:** hanya saat user membuka galeri (katalog +
+      pratinjau) atau mengetuk Pasang; tidak ada unduhan latar. Hanya
+      HTTPS ke arbdevai.github.io folder /sboard/themes/; redirect
+      diperiksa satu per satu (maks 3) dan ditolak bila keluar host/
+      folder. Batas ukuran: katalog 256 KB, pratinjau 2 MB (magic
+      PNG/WebP/JPEG diperiksa), berkas tema 5 MB sama dengan import.
+      HttpURLConnection tanpa library baru; contentLength dipakai
+      (bukan contentLengthLong API 24) supaya legacy minSdk 21 aman.
+    - **Per bagian:** Bag.1 katalog (remote `9a222a0`, CI run
+      52688953012 success, catalog.json terverifikasi HTTP 200),
+      Bag.2 galeri in-app (remote `bd93640`, CI run
+      52689796079 success),
+      Bag.3 rilis ini (versionCode modern 10056, legacy 60056;
+      remote/CI/ukuran diisi commit docs penutup sesudah artefak
+      terverifikasi).
+    - **Artefak:** diisi commit docs penutup sesudah APK unduhan
+      release terverifikasi.
+    - **Verifikasi user (pending):** update ke v1.0.56 -> (1) tombol
+      Unduh tema lain membuka galeri di dalam aplikasi; (2) katalog +
+      pratinjau termuat; (3) Pasang RGB Neon/Cyber Mecha langsung
+      aktif sesudah dialog konfirmasi; (4) keadaan Terpasang/✓ Aktif
+      benar; (5) offline: pesan jelas + Coba lagi, katalog tersimpan
+      tetap tampil; (6) batal unduhan aman; (7) update in-app dari
+      v1.0.55; (8) legacy Android 5/J1 Ace.
